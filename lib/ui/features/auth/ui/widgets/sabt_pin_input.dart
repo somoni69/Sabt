@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// 4-значный ввод SMS-кода с поддержкой системного автозаполнения (`oneTimeCode`).
 class SabtPinInput extends StatelessWidget {

@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/core/utils/formatters.dart';
-import 'package:sabt_lite/domain/models/studio_models.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/core/utils/formatters.dart';
+import 'package:sabt/domain/models/studio_models.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Интерактивный мини-график реальной выручки за 7 дней из `/mobile/v2/analytics`.
 class WeeklyRevenueChart extends StatelessWidget {

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/core/utils/tj_phone.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/core/utils/tj_phone.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Поле ввода таджикского номера `+992 | 123 45 67 89`.
 class SabtPhoneField extends StatelessWidget {

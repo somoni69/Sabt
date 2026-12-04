@@ -1,12 +1,12 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/core/network/api_error.dart';
-import 'package:sabt_lite/core/utils/ru_dates.dart';
-import 'package:sabt_lite/domain/models/studio_models.dart';
-import 'package:sabt_lite/domain/models/week_schedule.dart';
-import 'package:sabt_lite/ui/features/studio/studio_view_model.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/core/network/api_error.dart';
+import 'package:sabt/core/utils/ru_dates.dart';
+import 'package:sabt/domain/models/studio_models.dart';
+import 'package:sabt/domain/models/week_schedule.dart';
+import 'package:sabt/ui/features/studio/studio_view_model.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Экран «График работы» по стандарту `app_business`:
 /// готовые пресеты сверху, полоса рабочих дней Пн–Вс, часы работы шагом ±30 мин

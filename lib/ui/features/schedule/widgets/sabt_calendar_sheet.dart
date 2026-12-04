@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/core/utils/ru_dates.dart';
-import 'package:sabt_lite/ui/features/studio/studio_view_model.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/core/utils/ru_dates.dart';
+import 'package:sabt/ui/features/studio/studio_view_model.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Открывает чистый анимированный календарь Sabt без лишних рамок для выбора любой даты.
 Future<DateTime?> showSabtCalendarSheet(

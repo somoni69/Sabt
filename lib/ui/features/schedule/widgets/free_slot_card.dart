@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Пунктирная карточка свободного окна («09:00 · Свободно · + Записать»).
 class FreeSlotCard extends StatelessWidget {

@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/core/network/api_error.dart';
-import 'package:sabt_lite/core/utils/tj_phone.dart';
-import 'package:sabt_lite/domain/models/user_profile.dart';
-import 'package:sabt_lite/ui/features/auth/auth_controller.dart';
-import 'package:sabt_lite/ui/features/auth/ui/widgets/sabt_phone_field.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/core/network/api_error.dart';
+import 'package:sabt/core/utils/tj_phone.dart';
+import 'package:sabt/domain/models/user_profile.dart';
+import 'package:sabt/ui/features/auth/auth_controller.dart';
+import 'package:sabt/ui/features/auth/ui/widgets/sabt_phone_field.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 Future<void> showEditProfileSheet(
   BuildContext context, {

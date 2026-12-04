@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:sabt_lite/app/theme/sabt_dimens.dart';
-import 'package:sabt_lite/app/theme/theme_context.dart';
+import 'package:sabt/app/theme/sabt_dimens.dart';
+import 'package:sabt/app/theme/theme_context.dart';
 
-/// Переключатель Sabt Lite (46×28, плавный сдвиг бегунка, зона нажатия ≥ 44).
+/// Переключатель Sabt (46×28, плавный сдвиг бегунка, зона нажатия ≥ 44).
 class SabtSwitch extends StatelessWidget {
   const SabtSwitch({
     super.key,

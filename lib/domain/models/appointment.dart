@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:sabt_lite/app/theme/sabt_colors.dart';
-import 'package:sabt_lite/core/utils/ru_dates.dart';
+import 'package:sabt/app/theme/sabt_colors.dart';
+import 'package:sabt/core/utils/ru_dates.dart';
 
 enum AppointmentStatus {
   pending('pending', 'В ожидании'),

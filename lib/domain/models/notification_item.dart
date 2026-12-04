@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Фильтр категорий на экране уведомлений Sabt Lite (без AI-бота).
+/// Фильтр категорий на экране уведомлений Sabt (без AI-бота).
 enum NotificationFilter {
   all(null, 'Все', 'all'),
   records('records', 'Записи', 'records'),

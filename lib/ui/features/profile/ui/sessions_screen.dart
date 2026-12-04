@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/core/network/api_error.dart';
-import 'package:sabt_lite/core/utils/ru_dates.dart';
-import 'package:sabt_lite/domain/models/user_profile.dart';
-import 'package:sabt_lite/ui/features/auth/auth_controller.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/core/network/api_error.dart';
+import 'package:sabt/core/utils/ru_dates.dart';
+import 'package:sabt/domain/models/user_profile.dart';
+import 'package:sabt/ui/features/auth/auth_controller.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Экран «Активные сессии» (Sanctum-токены устройств аккаунта).
 class SessionsScreen extends StatefulWidget {

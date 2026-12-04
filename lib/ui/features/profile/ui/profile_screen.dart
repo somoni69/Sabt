@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/core/utils/formatters.dart';
-import 'package:sabt_lite/core/utils/tj_phone.dart';
-import 'package:sabt_lite/domain/models/user_profile.dart';
-import 'package:sabt_lite/ui/features/auth/auth_controller.dart';
-import 'package:sabt_lite/ui/features/profile/ui/sessions_screen.dart';
-import 'package:sabt_lite/ui/features/profile/ui/widgets/change_password_sheet.dart';
-import 'package:sabt_lite/ui/features/profile/ui/widgets/delete_account_sheet.dart';
-import 'package:sabt_lite/ui/features/profile/ui/widgets/edit_profile_sheet.dart';
-import 'package:sabt_lite/ui/features/profile/ui/widgets/privacy_policy_sheet.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/core/utils/formatters.dart';
+import 'package:sabt/core/utils/tj_phone.dart';
+import 'package:sabt/domain/models/user_profile.dart';
+import 'package:sabt/ui/features/auth/auth_controller.dart';
+import 'package:sabt/ui/features/profile/ui/sessions_screen.dart';
+import 'package:sabt/ui/features/profile/ui/widgets/change_password_sheet.dart';
+import 'package:sabt/ui/features/profile/ui/widgets/delete_account_sheet.dart';
+import 'package:sabt/ui/features/profile/ui/widgets/edit_profile_sheet.dart';
+import 'package:sabt/ui/features/profile/ui/widgets/privacy_policy_sheet.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Экран «Профиль» в стиле Sabt 2026 Light (без AI/Instagram/чатов).
 class ProfileScreen extends StatefulWidget {
@@ -205,7 +205,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 4),
                   Center(
                     child: Text(
-                      'Sabt Lite · v1.0.0',
+                      'Sabt · v1.0.0',
                       style: SabtText.caption.copyWith(color: c.textTertiary),
                     ),
                   ),

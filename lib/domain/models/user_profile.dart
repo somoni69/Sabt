@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:sabt_lite/core/network/safe_parser.dart';
+import 'package:sabt/core/network/safe_parser.dart';
 
 @immutable
 class UserCompany {

@@ -1,11 +1,11 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:sabt_lite/app/theme/sabt_colors.dart';
-import 'package:sabt_lite/app/theme/sabt_dimens.dart';
-import 'package:sabt_lite/app/theme/sabt_typography.dart';
+import 'package:sabt/app/theme/sabt_colors.dart';
+import 'package:sabt/app/theme/sabt_dimens.dart';
+import 'package:sabt/app/theme/sabt_typography.dart';
 
-/// Светлая тема `Sabt Business Lite` на токенах [SabtColors.light].
+/// Светлая тема `Sabt` на токенах [SabtColors.light].
 abstract final class AppTheme {
   static ThemeData light() {
     const c = SabtColors.light;

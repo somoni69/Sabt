@@ -1,16 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/core/network/api_error.dart';
-import 'package:sabt_lite/core/utils/formatters.dart';
-import 'package:sabt_lite/core/utils/tj_phone.dart';
-import 'package:sabt_lite/domain/models/user_profile.dart';
-import 'package:sabt_lite/ui/features/auth/auth_controller.dart';
-import 'package:sabt_lite/ui/features/more/services_screen.dart';
-import 'package:sabt_lite/ui/features/more/widgets/weekly_revenue_chart.dart';
-import 'package:sabt_lite/ui/features/more/work_schedule_screen.dart';
-import 'package:sabt_lite/ui/features/profile/ui/profile_screen.dart';
-import 'package:sabt_lite/ui/features/studio/studio_view_model.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/core/network/api_error.dart';
+import 'package:sabt/core/utils/formatters.dart';
+import 'package:sabt/core/utils/tj_phone.dart';
+import 'package:sabt/domain/models/user_profile.dart';
+import 'package:sabt/ui/features/auth/auth_controller.dart';
+import 'package:sabt/ui/features/more/services_screen.dart';
+import 'package:sabt/ui/features/more/widgets/weekly_revenue_chart.dart';
+import 'package:sabt/ui/features/more/work_schedule_screen.dart';
+import 'package:sabt/ui/features/profile/ui/profile_screen.dart';
+import 'package:sabt/ui/features/studio/studio_view_model.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Вкладка 2: «Ещё» — реальные данные аккаунта, выручки, услуг и графика из БД Sabt.
 class MoreScreen extends StatelessWidget {

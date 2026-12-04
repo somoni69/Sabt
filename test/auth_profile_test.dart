@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/app/sabt_lite_app.dart';
-import 'package:sabt_lite/core/network/device_name_service.dart';
-import 'package:sabt_lite/core/network/sabt_api_client.dart';
-import 'package:sabt_lite/core/storage/token_storage.dart';
-import 'package:sabt_lite/data/repositories/auth_repository.dart';
-import 'package:sabt_lite/data/repositories/profile_repository.dart';
-import 'package:sabt_lite/ui/features/auth/auth_controller.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/app/sabt_app.dart';
+import 'package:sabt/core/network/device_name_service.dart';
+import 'package:sabt/core/network/sabt_api_client.dart';
+import 'package:sabt/core/storage/token_storage.dart';
+import 'package:sabt/data/repositories/auth_repository.dart';
+import 'package:sabt/data/repositories/profile_repository.dart';
+import 'package:sabt/ui/features/auth/auth_controller.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 import 'support/fake_sabt_backend.dart';
 
@@ -67,12 +67,11 @@ void main() {
       );
       addTearDown(auth.dispose);
 
-      await tester.pumpWidget(SabtLiteApp(authController: auth));
+      await tester.pumpWidget(SabtApp(authController: auth));
       await tester.pumpAndSettle();
 
       // 1. Starts on Login screen with Sabt logo
       expect(find.byType(SabtLogo), findsOneWidget);
-      expect(find.text('sabt. Lite'), findsNothing);
       expect(find.text('Вход в личный кабинет'), findsOneWidget);
 
       await tester.enterText(

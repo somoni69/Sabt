@@ -5,28 +5,28 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/app/theme/app_theme.dart';
-import 'package:sabt_lite/data/repositories/studio_api_repository.dart';
-import 'package:sabt_lite/ui/features/auth/auth_controller.dart';
-import 'package:sabt_lite/ui/features/auth/ui/login_screen.dart';
-import 'package:sabt_lite/ui/features/more/more_screen.dart';
-import 'package:sabt_lite/ui/features/schedule/schedule_screen.dart';
-import 'package:sabt_lite/ui/features/schedule/widgets/booking_sheet.dart';
-import 'package:sabt_lite/ui/features/studio/studio_view_model.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/app/theme/app_theme.dart';
+import 'package:sabt/data/repositories/studio_api_repository.dart';
+import 'package:sabt/ui/features/auth/auth_controller.dart';
+import 'package:sabt/ui/features/auth/ui/login_screen.dart';
+import 'package:sabt/ui/features/more/more_screen.dart';
+import 'package:sabt/ui/features/schedule/schedule_screen.dart';
+import 'package:sabt/ui/features/schedule/widgets/booking_sheet.dart';
+import 'package:sabt/ui/features/studio/studio_view_model.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
-/// Корневой виджет `Sabt Business Lite` с авторизацией Sabt API и светлой темой.
-class SabtLiteApp extends StatefulWidget {
-  const SabtLiteApp({super.key, this.viewModel, this.authController});
+/// Корневой виджет `Sabt` с авторизацией Sabt API и светлой темой.
+class SabtApp extends StatefulWidget {
+  const SabtApp({super.key, this.viewModel, this.authController});
 
   final StudioViewModel? viewModel;
   final AuthController? authController;
 
   @override
-  State<SabtLiteApp> createState() => _SabtLiteAppState();
+  State<SabtApp> createState() => _SabtAppState();
 }
 
-class _SabtLiteAppState extends State<SabtLiteApp> {
+class _SabtAppState extends State<SabtApp> {
   late final StudioViewModel _viewModel;
   late final AuthController _authController;
   late final bool _ownsViewModel;
@@ -67,7 +67,7 @@ class _SabtLiteAppState extends State<SabtLiteApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Sabt Lite',
+      title: 'Sabt',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       themeMode: ThemeMode.light,

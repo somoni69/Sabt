@@ -21,7 +21,7 @@ class StatusPalette {
       );
 }
 
-/// Семантические цвета Sabt Design System 2026 (только светлая тема для Lite).
+/// Семантические цвета Sabt Design System 2026 (светлая тема).
 /// Все виджеты берут цвета исключительно через `context.colors`.
 @immutable
 class SabtColors extends ThemeExtension<SabtColors> {

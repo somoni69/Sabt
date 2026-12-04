@@ -2,7 +2,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
-/// Иконки Sabt Lite:
+/// Иконки Sabt:
 /// - **Нижний бар (`SabtBottomNav`)**: сохранены исходные `IconsaxPlus` без изменений.
 /// - **Системные контролы и навигация**: чёткие геометрические `PhosphorIconsBold`.
 /// - **Контентные и статусные иконки**: выразительные заполненные `PhosphorIconsFill`.

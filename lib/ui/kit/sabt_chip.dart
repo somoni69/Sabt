@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:sabt_lite/app/theme/sabt_dimens.dart';
-import 'package:sabt_lite/app/theme/sabt_typography.dart';
-import 'package:sabt_lite/app/theme/theme_context.dart';
+import 'package:sabt/app/theme/sabt_dimens.dart';
+import 'package:sabt/app/theme/sabt_typography.dart';
+import 'package:sabt/app/theme/theme_context.dart';
 
 /// Чип фильтра / выбора услуги / шаблона графика (высота 36, радиус 18).
 class SabtChip extends StatelessWidget {

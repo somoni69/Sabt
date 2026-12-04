@@ -1,5 +1,5 @@
-name: sabt_lite
-description: "Sabt Business Lite — облегчённое мобильное приложение для мастеров и студий."
+name: sabt
+description: "Sabt — мобильное приложение для мастеров и студий."
 publish_to: 'none'
 version: 1.0.0+1
 

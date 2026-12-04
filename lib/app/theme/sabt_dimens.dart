@@ -1,4 +1,4 @@
-/// Отступы, радиусы и размеры дизайн-системы Sabt Lite (согласованы с app_business и макетом).
+/// Отступы, радиусы и размеры дизайн-системы Sabt (согласованы с app_business и макетом).
 abstract final class SabtSpace {
   static const double xxs = 2;
   static const double xs = 4;

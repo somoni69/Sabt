@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/core/network/api_error.dart';
-import 'package:sabt_lite/core/utils/formatters.dart';
-import 'package:sabt_lite/domain/models/studio_models.dart';
-import 'package:sabt_lite/ui/features/studio/studio_view_model.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/core/network/api_error.dart';
+import 'package:sabt/core/utils/formatters.dart';
+import 'package:sabt/domain/models/studio_models.dart';
+import 'package:sabt/ui/features/studio/studio_view_model.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 enum _ServiceEditorResult { created, updated, deleted }
 

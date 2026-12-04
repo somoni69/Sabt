@@ -1,10 +1,10 @@
 import 'package:dio/dio.dart';
-import 'package:sabt_lite/core/network/api_error.dart';
-import 'package:sabt_lite/core/network/safe_parser.dart';
-import 'package:sabt_lite/core/utils/ru_dates.dart';
-import 'package:sabt_lite/domain/models/appointment.dart';
-import 'package:sabt_lite/domain/models/notification_item.dart';
-import 'package:sabt_lite/domain/models/studio_models.dart';
+import 'package:sabt/core/network/api_error.dart';
+import 'package:sabt/core/network/safe_parser.dart';
+import 'package:sabt/core/utils/ru_dates.dart';
+import 'package:sabt/domain/models/appointment.dart';
+import 'package:sabt/domain/models/notification_item.dart';
+import 'package:sabt/domain/models/studio_models.dart';
 
 /// Репозиторий реальных данных Sabt БД (`https://api.sabt.tj/api`).
 class StudioApiRepository {

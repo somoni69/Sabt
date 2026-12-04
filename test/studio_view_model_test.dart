@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sabt_lite/data/repositories/studio_api_repository.dart';
-import 'package:sabt_lite/domain/models/appointment.dart';
-import 'package:sabt_lite/domain/models/studio_models.dart';
-import 'package:sabt_lite/domain/models/user_profile.dart';
-import 'package:sabt_lite/domain/models/week_schedule.dart';
-import 'package:sabt_lite/ui/features/studio/studio_view_model.dart';
+import 'package:sabt/data/repositories/studio_api_repository.dart';
+import 'package:sabt/domain/models/appointment.dart';
+import 'package:sabt/domain/models/studio_models.dart';
+import 'package:sabt/domain/models/user_profile.dart';
+import 'package:sabt/domain/models/week_schedule.dart';
+import 'package:sabt/ui/features/studio/studio_view_model.dart';
 
 import 'support/fake_sabt_backend.dart';
 

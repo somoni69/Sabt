@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:sabt_lite/core/utils/ru_dates.dart';
-import 'package:sabt_lite/domain/models/appointment.dart';
+import 'package:sabt/core/utils/ru_dates.dart';
+import 'package:sabt/domain/models/appointment.dart';
 
 @immutable
 class StudioProfile {

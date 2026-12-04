@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
-import 'package:sabt_lite/core/network/api_error.dart';
-import 'package:sabt_lite/core/network/device_name_service.dart';
-import 'package:sabt_lite/core/network/safe_parser.dart';
-import 'package:sabt_lite/domain/models/user_profile.dart';
+import 'package:sabt/core/network/api_error.dart';
+import 'package:sabt/core/network/device_name_service.dart';
+import 'package:sabt/core/network/safe_parser.dart';
+import 'package:sabt/domain/models/user_profile.dart';
 
 /// Репозиторий авторизации, простой SMS-регистрации и восстановления пароля Sabt API.
 class AuthRepository {

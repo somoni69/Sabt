@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/app/theme/sabt_colors.dart';
-import 'package:sabt_lite/app/theme/sabt_dimens.dart';
-import 'package:sabt_lite/app/theme/sabt_typography.dart';
-import 'package:sabt_lite/app/theme/theme_context.dart';
+import 'package:sabt/app/theme/sabt_colors.dart';
+import 'package:sabt/app/theme/sabt_dimens.dart';
+import 'package:sabt/app/theme/sabt_typography.dart';
+import 'package:sabt/app/theme/theme_context.dart';
 
 enum SabtButtonVariant { primary, secondary, tint, text, danger, dangerTint }
 
@@ -18,7 +18,7 @@ enum SabtButtonSize {
   final double radius;
 }
 
-/// Основная кнопка Sabt Lite с поддержкой состояния загрузки и вариантов стиля.
+/// Основная кнопка Sabt с поддержкой состояния загрузки и вариантов стиля.
 class SabtButton extends StatelessWidget {
   const SabtButton({
     super.key,

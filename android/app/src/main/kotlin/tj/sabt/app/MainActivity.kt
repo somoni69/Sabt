@@ -1,4 +1,4 @@
-package com.sabt.sabt_lite
+package tj.sabt.app
 
 import io.flutter.embedding.android.FlutterActivity
 

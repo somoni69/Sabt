@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:sabt_lite/core/utils/formatters.dart';
-import 'package:sabt_lite/domain/models/appointment.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/core/utils/formatters.dart';
+import 'package:sabt/domain/models/appointment.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Карточка записи в ленте: цветная полоса статуса слева, время, клиент, услуга и бейдж.
 class AppointmentCard extends StatelessWidget {

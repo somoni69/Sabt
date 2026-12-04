@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/app/theme/app_icons.dart';
-import 'package:sabt_lite/app/theme/sabt_dimens.dart';
-import 'package:sabt_lite/app/theme/sabt_typography.dart';
-import 'package:sabt_lite/app/theme/theme_context.dart';
-import 'package:sabt_lite/ui/kit/sabt_button.dart';
+import 'package:sabt/app/theme/app_icons.dart';
+import 'package:sabt/app/theme/sabt_dimens.dart';
+import 'package:sabt/app/theme/sabt_typography.dart';
+import 'package:sabt/app/theme/theme_context.dart';
+import 'package:sabt/ui/kit/sabt_button.dart';
 
-/// Открывает фирменную шторку Sabt Lite (радиус 24, ручка 36×5, затемнение `scrim`).
+/// Открывает фирменную шторку Sabt (радиус 24, ручка 36×5, затемнение `scrim`).
 Future<T?> showSabtSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,

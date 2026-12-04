@@ -2,15 +2,15 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/app/sabt_lite_app.dart';
-import 'package:sabt_lite/core/network/sabt_api_client.dart';
-import 'package:sabt_lite/core/storage/token_storage.dart';
-import 'package:sabt_lite/data/repositories/auth_repository.dart';
-import 'package:sabt_lite/data/repositories/profile_repository.dart';
-import 'package:sabt_lite/data/repositories/studio_api_repository.dart';
-import 'package:sabt_lite/domain/models/user_profile.dart';
-import 'package:sabt_lite/ui/features/auth/auth_controller.dart';
-import 'package:sabt_lite/ui/features/studio/studio_view_model.dart';
+import 'package:sabt/app/sabt_app.dart';
+import 'package:sabt/core/network/sabt_api_client.dart';
+import 'package:sabt/core/storage/token_storage.dart';
+import 'package:sabt/data/repositories/auth_repository.dart';
+import 'package:sabt/data/repositories/profile_repository.dart';
+import 'package:sabt/data/repositories/studio_api_repository.dart';
+import 'package:sabt/domain/models/user_profile.dart';
+import 'package:sabt/ui/features/auth/auth_controller.dart';
+import 'package:sabt/ui/features/studio/studio_view_model.dart';
 
 import 'support/fake_sabt_backend.dart';
 
@@ -46,7 +46,7 @@ void main() {
     );
     addTearDown(vm.dispose);
 
-    await tester.pumpWidget(SabtLiteApp(authController: auth, viewModel: vm));
+    await tester.pumpWidget(SabtApp(authController: auth, viewModel: vm));
     await tester.pumpAndSettle();
     return backend;
   }

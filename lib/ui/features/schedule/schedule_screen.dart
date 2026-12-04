@@ -1,15 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/domain/models/appointment.dart';
-import 'package:sabt_lite/ui/features/notifications/notifications_screen.dart';
-import 'package:sabt_lite/ui/features/schedule/widgets/appointment_card.dart';
-import 'package:sabt_lite/ui/features/schedule/widgets/appointment_detail_sheet.dart';
-import 'package:sabt_lite/ui/features/schedule/widgets/booking_sheet.dart';
-import 'package:sabt_lite/ui/features/schedule/widgets/day_strip.dart';
-import 'package:sabt_lite/ui/features/schedule/widgets/free_slot_card.dart';
-import 'package:sabt_lite/ui/features/schedule/widgets/sabt_calendar_sheet.dart';
-import 'package:sabt_lite/ui/features/studio/studio_view_model.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/domain/models/appointment.dart';
+import 'package:sabt/ui/features/notifications/notifications_screen.dart';
+import 'package:sabt/ui/features/schedule/widgets/appointment_card.dart';
+import 'package:sabt/ui/features/schedule/widgets/appointment_detail_sheet.dart';
+import 'package:sabt/ui/features/schedule/widgets/booking_sheet.dart';
+import 'package:sabt/ui/features/schedule/widgets/day_strip.dart';
+import 'package:sabt/ui/features/schedule/widgets/free_slot_card.dart';
+import 'package:sabt/ui/features/schedule/widgets/sabt_calendar_sheet.dart';
+import 'package:sabt/ui/features/studio/studio_view_model.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Вкладка 1: «Записи» — живые данные из БД Sabt, 14-дневный скролл и календарь.
 class ScheduleScreen extends StatefulWidget {

@@ -3,10 +3,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/app/theme/sabt_colors.dart';
-import 'package:sabt_lite/app/theme/sabt_dimens.dart';
-import 'package:sabt_lite/app/theme/sabt_typography.dart';
-import 'package:sabt_lite/app/theme/theme_context.dart';
+import 'package:sabt/app/theme/sabt_colors.dart';
+import 'package:sabt/app/theme/sabt_dimens.dart';
+import 'package:sabt/app/theme/sabt_typography.dart';
+import 'package:sabt/app/theme/theme_context.dart';
 
 /// Дескриптор вкладки для [SabtBottomNav].
 class SabtNavItem {

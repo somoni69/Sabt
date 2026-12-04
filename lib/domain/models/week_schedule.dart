@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:sabt_lite/core/utils/ru_dates.dart';
-import 'package:sabt_lite/domain/models/studio_models.dart';
+import 'package:sabt/core/utils/ru_dates.dart';
+import 'package:sabt/domain/models/studio_models.dart';
 
 /// Готовые варианты графика (полностью совпадают с `app_business`):
 /// в каждом варианте обеденный перерыв 12:00–13:00 включён сразу.

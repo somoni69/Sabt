@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/domain/models/studio_models.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/domain/models/studio_models.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Прокручиваемая полоса на 14 дней с автоцентрированием выбранного дня.
 /// Повторное нажатие на уже выбранный день открывает полный календарь.

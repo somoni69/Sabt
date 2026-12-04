@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sabt_lite/ui/kit/kit.dart';
+import 'package:sabt/ui/kit/kit.dart';
 
 /// Официальный URL политики конфиденциальности Sabt (Guideline 5.1.1(i)).
 const String sabtPrivacyPolicyUrl = 'https://sabt.tj/privacy';
@@ -41,7 +41,7 @@ class _PrivacyPolicySheetBody extends StatelessWidget {
             icon: AppIcons.securitySafe,
             tone: SabtIconTone.emerald,
             title: 'Без рекламы и трекинга',
-            body: 'Sabt Lite не отслеживает действия в других приложениях и не передаёт персональные данные рекламным сетям.',
+            body: 'Sabt не отслеживает действия в других приложениях и не передаёт персональные данные рекламным сетям.',
           ),
           const SizedBox(height: 10),
           const _PolicyPoint(

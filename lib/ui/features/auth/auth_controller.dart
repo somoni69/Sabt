@@ -4,12 +4,12 @@ import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:sabt_lite/core/network/api_error.dart';
-import 'package:sabt_lite/core/network/sabt_api_client.dart';
-import 'package:sabt_lite/core/storage/token_storage.dart';
-import 'package:sabt_lite/data/repositories/auth_repository.dart';
-import 'package:sabt_lite/data/repositories/profile_repository.dart';
-import 'package:sabt_lite/domain/models/user_profile.dart';
+import 'package:sabt/core/network/api_error.dart';
+import 'package:sabt/core/network/sabt_api_client.dart';
+import 'package:sabt/core/storage/token_storage.dart';
+import 'package:sabt/data/repositories/auth_repository.dart';
+import 'package:sabt/data/repositories/profile_repository.dart';
+import 'package:sabt/domain/models/user_profile.dart';
 
 enum AuthStatus { initializing, unauthenticated, authenticated }
 
@@ -24,7 +24,7 @@ class LoginLockout {
       '${secondsLeft ~/ 60}:${(secondsLeft % 60).toString().padLeft(2, '0')}';
 }
 
-/// Контроллер сессии, Sanctum-токена и профиля пользователя Sabt Lite.
+/// Контроллер сессии, Sanctum-токена и профиля пользователя Sabt.
 class AuthController extends ChangeNotifier {
   AuthController({
     TokenStorage? tokenStorage,

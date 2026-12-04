@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:sabt_lite/core/config/api_config.dart';
+import 'package:sabt/core/config/api_config.dart';
 
 /// Пути авторизации и выхода: 401 здесь — ошибка данных, а не отозванный сеанс.
 const _authPaths = [
