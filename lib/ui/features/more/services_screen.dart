@@ -19,8 +19,35 @@ class ServicesScreen extends StatefulWidget {
 }
 
 class _ServicesScreenState extends State<ServicesScreen> {
+  static const double _headerAddThreshold = SabtSpace.m + SabtSize.button;
+
+  final _scrollController = ScrollController();
+  final _showHeaderAdd = ValueNotifier<bool>(false);
+
   String? _busyServiceId;
   String? _actionError;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    _showHeaderAdd.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final shouldShow = _scrollController.offset >= _headerAddThreshold;
+    if (_showHeaderAdd.value != shouldShow) {
+      _showHeaderAdd.value = shouldShow;
+    }
+  }
 
   Future<void> _toggleService(String id) async {
     if (_busyServiceId != null) return;
@@ -85,18 +112,42 @@ class _ServicesScreenState extends State<ServicesScreen> {
             ),
             actions: [
               if (vm.canManageCompany)
-                Padding(
-                  padding: const EdgeInsets.only(right: SabtSpace.m),
-                  child: Center(
-                    child: SabtIconButton(
-                      tooltip: 'Добавить услугу',
-                      icon: AppIcons.plus,
-                      color: c.primary,
-                      backgroundColor: c.primaryTint,
-                      borderColor: c.primaryTintStrong,
-                      onPressed: _openServiceEditor,
-                    ),
-                  ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: _showHeaderAdd,
+                  builder: (context, visible, _) {
+                    final duration = MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180);
+                    return Padding(
+                      padding: const EdgeInsets.only(right: SabtSpace.m),
+                      child: Center(
+                        child: IgnorePointer(
+                          ignoring: !visible,
+                          child: ExcludeSemantics(
+                            excluding: !visible,
+                            child: AnimatedOpacity(
+                              opacity: visible ? 1 : 0,
+                              duration: duration,
+                              curve: const Cubic(0.23, 1, 0.32, 1),
+                              child: AnimatedScale(
+                                scale: visible ? 1 : 0.85,
+                                duration: duration,
+                                curve: const Cubic(0.23, 1, 0.32, 1),
+                                child: SabtIconButton(
+                                  tooltip: 'Добавить услугу',
+                                  icon: AppIcons.plus,
+                                  color: c.primary,
+                                  backgroundColor: c.primaryTint,
+                                  borderColor: c.primaryTintStrong,
+                                  onPressed: _openServiceEditor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
             ],
           ),
@@ -104,6 +155,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
             color: c.primary,
             onRefresh: vm.loadServices,
             child: ListView(
+              controller: _scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(
                 SabtSpace.screen,
@@ -112,29 +164,22 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 SabtSpace.xxl + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
-                _ServicesSummaryCard(
-                  activeCount: vm.activeServicesCount,
-                  totalCount: services.length,
-                  isLoading: vm.isLoadingServices && services.isEmpty,
-                  canManage: vm.canManageCompany,
-                ),
                 if (vm.canManageCompany) ...[
-                  const SizedBox(height: SabtSpace.l),
                   SabtButton(
                     label: 'Добавить услугу',
                     icon: AppIcons.plus,
                     expand: true,
                     onPressed: _openServiceEditor,
                   ),
+                  const SizedBox(height: SabtSpace.xl),
                 ],
                 if (_actionError != null) ...[
-                  const SizedBox(height: SabtSpace.m),
                   Text(
                     _actionError!,
                     style: SabtText.footnoteMedium.copyWith(color: c.danger),
                   ),
+                  const SizedBox(height: SabtSpace.m),
                 ],
-                const SizedBox(height: SabtSpace.xl),
                 if (vm.isLoadingServices && services.isEmpty)
                   const _ServicesSkeleton()
                 else if (vm.servicesError != null && services.isEmpty)
@@ -180,75 +225,6 @@ class _ServicesScreenState extends State<ServicesScreen> {
           ),
         );
       },
-    );
-  }
-}
-
-class _ServicesSummaryCard extends StatelessWidget {
-  const _ServicesSummaryCard({
-    required this.activeCount,
-    required this.totalCount,
-    required this.isLoading,
-    required this.canManage,
-  });
-
-  final int activeCount;
-  final int totalCount;
-  final bool isLoading;
-  final bool canManage;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    final subtitle = canManage
-        ? (totalCount > 0
-              ? 'Нажмите на услугу, чтобы изменить или удалить'
-              : 'Управление каталогом и ценами')
-        : 'Просмотр каталога компании';
-
-    return Container(
-      padding: const EdgeInsets.all(SabtSpace.l),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(SabtRadius.card),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        children: [
-          const SabtIconBadge(
-            icon: AppIcons.shop,
-            tone: SabtIconTone.violet,
-            size: 50,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isLoading
-                      ? 'Загрузка…'
-                      : 'Активно $activeCount из $totalCount',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: SabtText.sheetTitle.copyWith(
-                    color: c.textPrimary,
-                    fontFeatures: SabtText.tabular,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: SabtText.footnote.copyWith(color: c.textTertiary),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

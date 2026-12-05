@@ -119,27 +119,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Фарзод Обновлённый'), findsOneWidget);
 
-      // 4. Open Active Sessions
-      await tester.tap(find.text('Активные сессии'));
-      await tester.pumpAndSettle();
-      expect(find.text('iPhone 15 Pro (iOS)'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Назад'));
-      await tester.pumpAndSettle();
+      // 4. Removed buttons, role status, & version label are absent; Privacy Policy opens sheet
+      expect(find.text('Владелец'), findsNothing);
+      expect(find.text('Админ'), findsNothing);
+      expect(find.text('Активные сессии'), findsNothing);
+      expect(find.text('Выйти из аккаунта'), findsNothing);
+      expect(find.textContaining('v1.0.0'), findsNothing);
 
-      // 4b. Open Privacy Policy sheet (App Store Guideline 5.1.1(i))
-      await tester.scrollUntilVisible(
-        find.text('Политика конфиденциальности'),
-        200,
-      );
       await tester.tap(find.text('Политика конфиденциальности'));
       await tester.pumpAndSettle();
       expect(find.text('https://sabt.tj/privacy'), findsOneWidget);
       await tester.tap(find.text('Понятно'));
       await tester.pumpAndSettle();
 
-      // 5. Logout returns to Login screen and clears token
-      await tester.ensureVisible(find.text('Выйти из аккаунта'));
-      await tester.tap(find.text('Выйти из аккаунта'));
+      // 5. Logout via AppBar icon returns to Login screen and clears token
+      await tester.tap(find.bySemanticsLabel('Выйти'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Выйти'));
       await tester.pumpAndSettle();
@@ -148,11 +142,7 @@ void main() {
       expect(find.text('Вход в личный кабинет'), findsOneWidget);
       expect(
         backend.calls,
-        containsAll([
-          'POST /mobile/profile',
-          'GET /mobile/profile/sessions',
-          'GET /dashboard/profile/logout',
-        ]),
+        containsAll(['POST /mobile/profile', 'GET /dashboard/profile/logout']),
       );
     },
   );

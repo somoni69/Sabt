@@ -49,11 +49,8 @@ enum AppointmentStatus {
 }
 
 enum ScheduleFilter {
-  all('Все'),
   free('Свободные окна'),
-  pending('Ожидают'),
-  inProgress('В процессе'),
-  completed('Выполнены');
+  all('Все');
 
   const ScheduleFilter(this.label);
 

@@ -25,6 +25,14 @@ class StudioProfile {
 }
 
 @immutable
+class BookingTimeSlot {
+  const BookingTimeSlot({required this.time, required this.isBusy});
+
+  final String time;
+  final bool isBusy;
+}
+
+@immutable
 class ScheduleDay {
   const ScheduleDay({
     required this.key,
@@ -411,6 +419,21 @@ class EmployeeDetails {
       serviceIds: serviceIds,
     );
   }
+}
+
+enum AnalyticsPeriod {
+  week('week', '7 дней', 'Итоги за неделю'),
+  month('month', 'Месяц', 'Итоги за месяц');
+
+  const AnalyticsPeriod(this.apiValue, this.pillLabel, this.sectionTitle);
+
+  final String apiValue;
+  final String pillLabel;
+  final String sectionTitle;
+
+  AnalyticsPeriod get toggled => this == AnalyticsPeriod.week
+      ? AnalyticsPeriod.month
+      : AnalyticsPeriod.week;
 }
 
 @immutable

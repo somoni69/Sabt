@@ -6,7 +6,7 @@ import 'package:sabt/core/utils/formatters.dart';
 import 'package:sabt/domain/models/studio_models.dart';
 import 'package:sabt/ui/kit/kit.dart';
 
-/// Интерактивный мини-график реальной выручки за 7 дней из `/mobile/v2/analytics`.
+/// Интерактивный мини-график реальной выручки (7 дней / месяц) из `/mobile/v2/analytics`.
 class WeeklyRevenueChart extends StatelessWidget {
   const WeeklyRevenueChart({
     super.key,
@@ -15,25 +15,30 @@ class WeeklyRevenueChart extends StatelessWidget {
     required this.maxRevenue,
     required this.selectedIndex,
     required this.onSelectIndex,
+    this.period = AnalyticsPeriod.week,
+    this.onTogglePeriod,
     this.isLoading = false,
     this.errorMessage,
     this.onRetry,
   });
+
+  static const _trackHeight = 68.0;
 
   final List<DailyRevenuePoint> points;
   final int totalRevenue;
   final int maxRevenue;
   final int selectedIndex;
   final ValueChanged<int> onSelectIndex;
+  final AnalyticsPeriod period;
+  final VoidCallback? onTogglePeriod;
   final bool isLoading;
   final String? errorMessage;
   final VoidCallback? onRetry;
 
-  static const _trackHeight = 68.0;
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
 
     if (isLoading && points.isEmpty) {
       return Container(
@@ -46,13 +51,24 @@ class WeeklyRevenueChart extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 120,
-              height: 26,
-              decoration: BoxDecoration(
-                color: c.surfaceAlt,
-                borderRadius: BorderRadius.circular(8),
-              ),
+            Row(
+              children: [
+                Container(
+                  width: 120,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: c.surfaceAlt,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                const Spacer(),
+                _PeriodTogglePill(
+                  period: period,
+                  isLoading: true,
+                  reducedMotion: reducedMotion,
+                  onTap: onTogglePeriod,
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             Container(
@@ -102,6 +118,16 @@ class WeeklyRevenueChart extends StatelessWidget {
         ),
         child: Column(
           children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: _PeriodTogglePill(
+                period: period,
+                isLoading: isLoading,
+                reducedMotion: reducedMotion,
+                onTap: onTogglePeriod,
+              ),
+            ),
+            const SizedBox(height: 8),
             Text(
               errorMessage!,
               textAlign: TextAlign.center,
@@ -132,13 +158,28 @@ class WeeklyRevenueChart extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              formatTjs(totalRevenue),
-              style: SabtText.chartTotal.copyWith(color: c.textPrimary),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    formatTjs(totalRevenue),
+                    style: SabtText.chartTotal.copyWith(color: c.textPrimary),
+                  ),
+                ),
+                _PeriodTogglePill(
+                  period: period,
+                  isLoading: isLoading,
+                  reducedMotion: reducedMotion,
+                  onTap: onTogglePeriod,
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
-              'Нет данных по выручке за текущую неделю',
+              period == AnalyticsPeriod.month
+                  ? 'Нет данных по выручке за текущий месяц'
+                  : 'Нет данных по выручке за текущую неделю',
               style: SabtText.caption.copyWith(color: c.textTertiary),
             ),
           ],
@@ -148,6 +189,12 @@ class WeeklyRevenueChart extends StatelessWidget {
 
     final safeIndex = selectedIndex.clamp(0, points.length - 1);
     final selected = points[safeIndex];
+    final numberDuration = reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 300);
+    final switchDuration = reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
 
     return RepaintBoundary(
       child: Container(
@@ -167,80 +214,304 @@ class WeeklyRevenueChart extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        formatTjs(totalRevenue),
-                        style: SabtText.chartTotal.copyWith(
-                          color: c.textPrimary,
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: totalRevenue.toDouble()),
+                        duration: numberDuration,
+                        curve: const Cubic(0.23, 1, 0.32, 1),
+                        builder: (context, value, _) => Text(
+                          formatTjs(value.round()),
+                          style: SabtText.chartTotal.copyWith(
+                            color: c.textPrimary,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text.rich(
-                        TextSpan(
-                          style: SabtText.caption.copyWith(
-                            color: c.textTertiary,
-                          ),
-                          children: [
-                            TextSpan(text: '${selected.label}: '),
-                            TextSpan(
-                              text: formatTjs(selected.revenue),
-                              style: SabtText.captionStrong.copyWith(
-                                color: c.textPrimary,
-                                fontFeatures: SabtText.tabular,
-                              ),
+                      AnimatedSwitcher(
+                        duration: reducedMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 160),
+                        switchInCurve: const Cubic(0.23, 1, 0.32, 1),
+                        layoutBuilder: (currentChild, previousChildren) =>
+                            Stack(
+                              alignment: Alignment.centerLeft,
+                              children: [...previousChildren, ?currentChild],
                             ),
-                          ],
+                        child: Text.rich(
+                          key: ValueKey(
+                            '${period.name}-${selected.dateKey}-${selected.revenue}',
+                          ),
+                          TextSpan(
+                            style: SabtText.caption.copyWith(
+                              color: c.textTertiary,
+                            ),
+                            children: [
+                              TextSpan(text: '${selected.label}: '),
+                              TextSpan(
+                                text: formatTjs(selected.revenue),
+                                style: SabtText.captionStrong.copyWith(
+                                  color: c.textPrimary,
+                                  fontFeatures: SabtText.tabular,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.primaryTint,
-                    borderRadius: BorderRadius.circular(SabtRadius.badge),
-                  ),
-                  child: Text(
-                    '7 дней',
-                    style: SabtText.micro.copyWith(color: c.onPrimaryTint),
-                  ),
+                const SizedBox(width: 8),
+                _PeriodTogglePill(
+                  period: period,
+                  isLoading: isLoading,
+                  reducedMotion: reducedMotion,
+                  onTap: onTogglePeriod,
                 ),
               ],
             ),
             const SizedBox(height: 16),
             SizedBox(
               height: 92,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < points.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: _ChartBarColumn(
-                        point: points[i],
-                        selected: i == safeIndex,
-                        fillHeight: points[i].revenue <= 0
-                            ? 4.0
-                            : _trackHeight *
-                                  math.max(
-                                    0.10,
-                                    points[i].revenue / math.max(1, maxRevenue),
-                                  ),
+              child: AnimatedSwitcher(
+                duration: switchDuration,
+                switchInCurve: const Cubic(0.23, 1, 0.32, 1),
+                switchOutCurve: Curves.easeOut,
+                child: points.length <= 7
+                    ? Row(
+                        key: ValueKey('row-${period.name}-${points.length}'),
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (var i = 0; i < points.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            Expanded(
+                              child: _ChartBarColumn(
+                                point: points[i],
+                                selected: i == safeIndex,
+                                fillHeight: _fillHeightFor(points[i].revenue),
+                                trackHeight: _trackHeight,
+                                barWidth: 24,
+                                reducedMotion: reducedMotion,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  onSelectIndex(i);
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      )
+                    : _MonthBarScroller(
+                        key: ValueKey('scroll-${period.name}'),
+                        points: points,
+                        selectedIndex: safeIndex,
+                        maxRevenue: maxRevenue,
                         trackHeight: _trackHeight,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          onSelectIndex(i);
-                        },
+                        reducedMotion: reducedMotion,
+                        onSelectIndex: onSelectIndex,
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  double _fillHeightFor(int revenue) {
+    if (revenue <= 0) return 4.0;
+    return _trackHeight * math.max(0.10, revenue / math.max(1, maxRevenue));
+  }
+}
+
+class _MonthBarScroller extends StatefulWidget {
+  const _MonthBarScroller({
+    super.key,
+    required this.points,
+    required this.selectedIndex,
+    required this.maxRevenue,
+    required this.trackHeight,
+    required this.reducedMotion,
+    required this.onSelectIndex,
+  });
+
+  final List<DailyRevenuePoint> points;
+  final int selectedIndex;
+  final int maxRevenue;
+  final double trackHeight;
+  final bool reducedMotion;
+  final ValueChanged<int> onSelectIndex;
+
+  @override
+  State<_MonthBarScroller> createState() => _MonthBarScrollerState();
+}
+
+class _MonthBarScrollerState extends State<_MonthBarScroller> {
+  static const _columnWidth = 32.0;
+  static const _columnGap = 4.0;
+
+  final _controller = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToSelected(animate: false);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _MonthBarScroller oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedIndex != widget.selectedIndex ||
+        oldWidget.points.length != widget.points.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToSelected(animate: true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _scrollToSelected({required bool animate}) {
+    if (!mounted || !_controller.hasClients) return;
+    final maxScroll = _controller.position.maxScrollExtent;
+    if (maxScroll <= 0) return;
+
+    final safeIdx = widget.selectedIndex.clamp(0, widget.points.length - 1);
+    const step = _columnWidth + _columnGap;
+    final viewport = _controller.position.viewportDimension;
+    final target = (safeIdx * step - (viewport - _columnWidth) / 2).clamp(
+      0.0,
+      maxScroll,
+    );
+
+    if (animate && !widget.reducedMotion) {
+      _controller.animateTo(
+        target,
+        duration: const Duration(milliseconds: 260),
+        curve: const Cubic(0.23, 1, 0.32, 1),
+      );
+    } else {
+      _controller.jumpTo(target);
+    }
+  }
+
+  double _fillHeightFor(int revenue) {
+    if (revenue <= 0) return 4.0;
+    return widget.trackHeight *
+        math.max(0.10, revenue / math.max(1, widget.maxRevenue));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      controller: _controller,
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      itemCount: widget.points.length,
+      separatorBuilder: (_, _) => const SizedBox(width: _columnGap),
+      itemBuilder: (context, i) => SizedBox(
+        width: _columnWidth,
+        child: _ChartBarColumn(
+          point: widget.points[i],
+          selected: i == widget.selectedIndex,
+          fillHeight: _fillHeightFor(widget.points[i].revenue),
+          trackHeight: widget.trackHeight,
+          barWidth: 20,
+          reducedMotion: widget.reducedMotion,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            widget.onSelectIndex(i);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _PeriodTogglePill extends StatelessWidget {
+  const _PeriodTogglePill({
+    required this.period,
+    required this.isLoading,
+    required this.reducedMotion,
+    this.onTap,
+  });
+
+  final AnalyticsPeriod period;
+  final bool isLoading;
+  final bool reducedMotion;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(SabtRadius.bar);
+    final duration = reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+
+    void handleTap() {
+      HapticFeedback.selectionClick();
+      onTap?.call();
+    }
+
+    return Semantics(
+      button: onTap != null,
+      label: 'Период: ${period.pillLabel}. Нажмите, чтобы переключить',
+      onTap: onTap != null ? handleTap : null,
+      excludeSemantics: true,
+      child: Material(
+        color: c.primaryTint,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: c.primaryTintStrong),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap != null ? handleTap : null,
+          borderRadius: radius,
+          child: AnimatedSize(
+            duration: duration,
+            curve: const Cubic(0.23, 1, 0.32, 1),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedSwitcher(
+                    duration: duration,
+                    switchInCurve: const Cubic(0.23, 1, 0.32, 1),
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: ScaleTransition(
+                        scale: Tween<double>(begin: 0.92, end: 1).animate(anim),
+                        child: child,
+                      ),
+                    ),
+                    child: Text(
+                      period.pillLabel,
+                      key: ValueKey(period),
+                      style: SabtText.micro.copyWith(color: c.onPrimaryTint),
+                    ),
+                  ),
+                  if (isLoading) ...[
+                    const SizedBox(width: 6),
+                    SizedBox.square(
+                      dimension: 10,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.6,
+                        color: c.primary,
                       ),
                     ),
                   ],
                 ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -253,6 +524,8 @@ class _ChartBarColumn extends StatelessWidget {
     required this.selected,
     required this.fillHeight,
     required this.trackHeight,
+    required this.barWidth,
+    required this.reducedMotion,
     required this.onTap,
   });
 
@@ -260,11 +533,16 @@ class _ChartBarColumn extends StatelessWidget {
   final bool selected;
   final double fillHeight;
   final double trackHeight;
+  final double barWidth;
+  final bool reducedMotion;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final barDuration = reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 280);
 
     return Semantics(
       button: true,
@@ -279,7 +557,7 @@ class _ChartBarColumn extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Container(
-              width: 24,
+              width: barWidth,
               height: trackHeight,
               alignment: Alignment.bottomCenter,
               decoration: BoxDecoration(
@@ -287,14 +565,21 @@ class _ChartBarColumn extends StatelessWidget {
                 borderRadius: BorderRadius.circular(SabtRadius.bar),
               ),
               clipBehavior: Clip.antiAlias,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                width: double.infinity,
-                height: fillHeight,
-                decoration: BoxDecoration(
-                  color: selected ? c.chartBarSelected : c.chartBar,
-                  borderRadius: BorderRadius.circular(SabtRadius.bar),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 4.0, end: fillHeight),
+                duration: barDuration,
+                curve: const Cubic(0.23, 1, 0.32, 1),
+                builder: (context, animatedHeight, _) => AnimatedContainer(
+                  duration: reducedMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  curve: const Cubic(0.23, 1, 0.32, 1),
+                  width: double.infinity,
+                  height: animatedHeight,
+                  decoration: BoxDecoration(
+                    color: selected ? c.chartBarSelected : c.chartBar,
+                    borderRadius: BorderRadius.circular(SabtRadius.bar),
+                  ),
                 ),
               ),
             ),
@@ -303,7 +588,10 @@ class _ChartBarColumn extends StatelessWidget {
               point.shortDay,
               maxLines: 1,
               style: (selected ? SabtText.micro : SabtText.microMedium)
-                  .copyWith(color: selected ? c.primaryText : c.textTertiary),
+                  .copyWith(
+                    color: selected ? c.primaryText : c.textTertiary,
+                    fontFeatures: SabtText.tabular,
+                  ),
             ),
           ],
         ),

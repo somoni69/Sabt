@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sabt/core/network/api_error.dart';
 import 'package:sabt/core/utils/ru_dates.dart';
+import 'package:sabt/domain/models/appointment.dart';
 import 'package:sabt/domain/models/notification_item.dart';
 import 'package:sabt/ui/features/studio/studio_view_model.dart';
 import 'package:sabt/ui/kit/kit.dart';
@@ -19,7 +20,6 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   final _scrollController = ScrollController();
 
-  NotificationFilter _filter = NotificationFilter.all;
   List<NotificationItem> _items = const [];
   bool _isLoading = true;
   bool _isLoadingMore = false;
@@ -61,7 +61,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     try {
       final results = await Future.wait([
-        widget.viewModel.fetchNotifications(category: _filter.apiValue),
+        widget.viewModel.fetchNotifications(),
         widget.viewModel.loadUnreadNotificationsCount(),
       ]);
       if (!mounted || token != _requestToken) return;
@@ -88,7 +88,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     try {
       final page = await widget.viewModel.fetchNotifications(
         page: _currentPage + 1,
-        category: _filter.apiValue,
       );
       if (!mounted || token != _requestToken) return;
       final existingIds = _items.map((e) => e.id).toSet();
@@ -109,16 +108,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  void _selectFilter(NotificationFilter filter) {
-    if (_filter == filter) return;
-    HapticFeedback.selectionClick();
-    setState(() {
-      _filter = filter;
-      _items = const [];
-    });
-    _loadFirstPage();
-  }
-
   Future<void> _onTapItem(NotificationItem item) async {
     HapticFeedback.selectionClick();
     if (!item.isRead) {
@@ -133,6 +122,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     final targetDate = item.parsedAppointmentDate;
     if (targetDate != null && mounted) {
+      widget.viewModel.selectFilter(ScheduleFilter.all);
       widget.viewModel.selectDate(targetDate);
       Navigator.of(context).pop();
     }
@@ -187,7 +177,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return ListenableBuilder(
       listenable: widget.viewModel,
       builder: (context, _) {
-        final counts = widget.viewModel.unreadNotificationsByCategory;
         final hasUnread =
             widget.viewModel.unreadNotificationsCount > 0 ||
             _items.any((n) => !n.isRead);
@@ -229,39 +218,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ),
             ],
           ),
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 44,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: SabtSpace.screen,
-                  ),
-                  itemCount: NotificationFilter.values.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final item = NotificationFilter.values[index];
-                    final count = counts[item.countKey] ?? 0;
-                    return SabtChip(
-                      label: item.label,
-                      count: count > 0 ? count : null,
-                      selected: _filter == item,
-                      onTap: () => _selectFilter(item),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: SabtSpace.s),
-              Expanded(
-                child: RefreshIndicator(
-                  color: c.primary,
-                  onRefresh: _loadFirstPage,
-                  child: _buildBody(c),
-                ),
-              ),
-            ],
+          body: RefreshIndicator(
+            color: c.primary,
+            onRefresh: _loadFirstPage,
+            child: _buildBody(c),
           ),
         );
       },

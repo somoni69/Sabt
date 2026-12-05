@@ -31,7 +31,7 @@ class StudioViewModel extends ChangeNotifier {
 
   DateTime _selectedDate;
   DateTime _stripStartDate;
-  ScheduleFilter _statusFilter = ScheduleFilter.all;
+  ScheduleFilter _statusFilter = ScheduleFilter.free;
 
   // --- Расписание ---
   List<MasterTimetable> _masters = const [];
@@ -43,7 +43,10 @@ class StudioViewModel extends ChangeNotifier {
   // --- Счётчики записей по датам (точки и бейдж) ---
   final Map<String, int> _dayCounts = <String, int>{};
 
-  // --- Аналитика за неделю ---
+  // --- Аналитика (7 дней / месяц) ---
+  AnalyticsPeriod _analyticsPeriod = AnalyticsPeriod.week;
+  final Map<AnalyticsPeriod, WeeklyAnalyticsSummary> _analyticsCache = {};
+  int _analyticsRequestToken = 0;
   List<DailyRevenuePoint> _weeklyRevenue = const [];
   int _weekRevenueTotal = 0;
   int _selectedChartIndex = 0;
@@ -117,22 +120,8 @@ class StudioViewModel extends ChangeNotifier {
   List<Appointment> get filteredAppointments {
     final dayItems = selectedDayAppointments;
     return switch (_statusFilter) {
-      ScheduleFilter.all => dayItems,
       ScheduleFilter.free => const [],
-      ScheduleFilter.pending =>
-        dayItems
-            .where(
-              (a) =>
-                  a.status == AppointmentStatus.pending ||
-                  a.status == AppointmentStatus.quick,
-            )
-            .toList(),
-      ScheduleFilter.inProgress =>
-        dayItems
-            .where((a) => a.status == AppointmentStatus.inProgress)
-            .toList(),
-      ScheduleFilter.completed =>
-        dayItems.where((a) => a.status == AppointmentStatus.completed).toList(),
+      ScheduleFilter.all => dayItems,
     };
   }
 
@@ -212,20 +201,8 @@ class StudioViewModel extends ChangeNotifier {
   int countForFilter(ScheduleFilter filter) {
     final dayItems = selectedDayAppointments;
     return switch (filter) {
-      ScheduleFilter.all => dayItems.length,
       ScheduleFilter.free => selectedDayFreeSlots.length,
-      ScheduleFilter.pending =>
-        dayItems
-            .where(
-              (a) =>
-                  a.status == AppointmentStatus.pending ||
-                  a.status == AppointmentStatus.quick,
-            )
-            .length,
-      ScheduleFilter.inProgress =>
-        dayItems.where((a) => a.status == AppointmentStatus.inProgress).length,
-      ScheduleFilter.completed =>
-        dayItems.where((a) => a.status == AppointmentStatus.completed).length,
+      ScheduleFilter.all => dayItems.length,
     };
   }
 
@@ -238,6 +215,7 @@ class StudioViewModel extends ChangeNotifier {
   }
 
   // Аналитика
+  AnalyticsPeriod get analyticsPeriod => _analyticsPeriod;
   bool get isLoadingAnalytics => _isLoadingAnalytics;
   String? get analyticsError => _analyticsError;
   List<DailyRevenuePoint> get weeklyRevenue => _weeklyRevenue;
@@ -287,6 +265,45 @@ class StudioViewModel extends ChangeNotifier {
 
   /// Все свободные окна выбранного дня в строгом хронологическом порядке.
   List<String> get bookingFreeSlots => selectedDayFreeSlots;
+
+  /// Полная сетка слотов рабочего дня с шагом 30 минут и признаком занятости.
+  /// Если день выходной или график не задан — предлагает стандартную сетку 09:00–20:30.
+  List<BookingTimeSlot> bookingTimeGridForDuration(int durationMinutes) {
+    final safeDuration = math.max(5, durationMinutes);
+    final schedule = _effectiveSchedule;
+    final idx = _selectedDate.weekday - 1;
+    final hasWorkIntervals =
+        schedule.isNotEmpty &&
+        idx >= 0 &&
+        idx < schedule.length &&
+        schedule[idx].isOpen &&
+        schedule[idx].intervals.isNotEmpty;
+
+    final intervals = hasWorkIntervals
+        ? schedule[idx].intervals
+        : const [TimeRangeMinutes(9 * 60, 21 * 60)];
+
+    final slots = <BookingTimeSlot>[];
+    for (final interval in intervals) {
+      var cursor = interval.start;
+      while (cursor + 30 <= interval.end) {
+        slots.add(
+          BookingTimeSlot(
+            time: TimeRangeMinutes.formatMinutes(cursor),
+            isBusy: hasAppointmentConflict(cursor, safeDuration),
+          ),
+        );
+        cursor += 30;
+      }
+    }
+    return slots;
+  }
+
+  /// Свободные слоты с шагом 30 минут для выбора времени в форме записи.
+  List<String> bookingSlotsForDuration(int durationMinutes) => [
+    for (final slot in bookingTimeGridForDuration(durationMinutes))
+      if (!slot.isBusy) slot.time,
+  ];
 
   /// Проверяет, пересекается ли указанный интервал с существующей активной записью дня.
   bool hasAppointmentConflict(int startMinutes, int durationMinutes) {
@@ -338,11 +355,15 @@ class StudioViewModel extends ChangeNotifier {
     _currentUserId = null;
     _canManageCompany = false;
     _profile = StudioProfile.empty;
+    _statusFilter = ScheduleFilter.free;
     _masters = const [];
     _selectedMasterId = null;
     _isLoadingDay = false;
     _dayError = null;
     _dayCounts.clear();
+    _analyticsPeriod = AnalyticsPeriod.week;
+    _analyticsCache.clear();
+    _analyticsRequestToken++;
     _weeklyRevenue = const [];
     _weekRevenueTotal = 0;
     _selectedChartIndex = 0;
@@ -436,34 +457,80 @@ class StudioViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> loadWeeklyAnalytics() async {
-    if (_currentUserId == null) return;
-    _isLoadingAnalytics = true;
+  Future<void> toggleAnalyticsPeriod() =>
+      setAnalyticsPeriod(_analyticsPeriod.toggled);
+
+  Future<void> setAnalyticsPeriod(AnalyticsPeriod period) async {
+    if (_analyticsPeriod == period) return;
+    _analyticsPeriod = period;
     _analyticsError = null;
+    final cached = _analyticsCache[period];
+    if (cached != null) {
+      _applyAnalyticsSummary(cached);
+      _safeNotify();
+      unawaited(loadAnalytics(period: period, silent: true));
+      return;
+    }
     _safeNotify();
+    await loadAnalytics(period: period);
+  }
+
+  void _applyAnalyticsSummary(WeeklyAnalyticsSummary summary) {
+    _weeklyRevenue = summary.points;
+    _weekRevenueTotal = summary.totalRevenue;
+    final todayKey = RuDates.key(_todayDate);
+    final todayIdx = _weeklyRevenue.indexWhere((p) => p.dateKey == todayKey);
+    if (todayIdx >= 0) {
+      _selectedChartIndex = todayIdx;
+    } else if (_weeklyRevenue.isNotEmpty) {
+      _selectedChartIndex = _weeklyRevenue.length - 1;
+    } else {
+      _selectedChartIndex = 0;
+    }
+  }
+
+  Future<void> loadAnalytics({
+    AnalyticsPeriod? period,
+    bool silent = false,
+  }) async {
+    if (_currentUserId == null) return;
+    final targetPeriod = period ?? _analyticsPeriod;
+    final token = ++_analyticsRequestToken;
+    if (!silent) {
+      _isLoadingAnalytics = true;
+      _analyticsError = null;
+      _safeNotify();
+    }
 
     try {
-      final summary = await _repository.fetchWeeklyAnalytics(date: _todayDate);
-      if (_disposed) return;
-      _weeklyRevenue = summary.points;
-      _weekRevenueTotal = summary.totalRevenue;
-      final todayKey = RuDates.key(_todayDate);
-      final todayIdx = _weeklyRevenue.indexWhere((p) => p.dateKey == todayKey);
-      if (todayIdx >= 0) {
-        _selectedChartIndex = todayIdx;
-      } else if (_selectedChartIndex >= _weeklyRevenue.length) {
-        _selectedChartIndex = 0;
+      final summary = await _repository.fetchAnalytics(
+        date: _todayDate,
+        period: targetPeriod,
+      );
+      if (_disposed || token != _analyticsRequestToken) return;
+      _analyticsCache[targetPeriod] = summary;
+      if (_analyticsPeriod == targetPeriod) {
+        _applyAnalyticsSummary(summary);
       }
     } on ApiError catch (err) {
-      if (_disposed) return;
-      _analyticsError = err.message;
+      if (_disposed || token != _analyticsRequestToken) return;
+      if (_analyticsPeriod == targetPeriod) {
+        _analyticsError = err.message;
+        if (!_analyticsCache.containsKey(targetPeriod)) {
+          _weeklyRevenue = const [];
+          _weekRevenueTotal = 0;
+          _selectedChartIndex = 0;
+        }
+      }
     } finally {
-      if (!_disposed) {
+      if (!_disposed && token == _analyticsRequestToken) {
         _isLoadingAnalytics = false;
         _safeNotify();
       }
     }
   }
+
+  Future<void> loadWeeklyAnalytics() => loadAnalytics();
 
   Future<void> loadServices() async {
     if (_currentUserId == null) return;

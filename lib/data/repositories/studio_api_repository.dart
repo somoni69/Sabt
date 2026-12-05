@@ -142,16 +142,17 @@ class StudioApiRepository {
     }
   }
 
-  /// `GET /mobile/v2/analytics?period=week&date=YYYY-MM-DD` — реальная выручка за неделю.
-  Future<WeeklyAnalyticsSummary> fetchWeeklyAnalytics({
+  /// `GET /mobile/v2/analytics?period=week|month&date=YYYY-MM-DD` — реальная выручка.
+  Future<WeeklyAnalyticsSummary> fetchAnalytics({
     required DateTime date,
+    AnalyticsPeriod period = AnalyticsPeriod.week,
     String? employeeId,
   }) async {
     try {
       final response = await _dio.get<dynamic>(
         '/mobile/v2/analytics',
         queryParameters: {
-          'period': 'week',
+          'period': period.apiValue,
           'date': RuDates.key(date),
           'employeeId': ?employeeId,
         },
@@ -183,7 +184,9 @@ class StudioApiRepository {
         points.add(
           DailyRevenuePoint(
             dateKey: RuDates.key(parsed),
-            shortDay: RuDates.weekdayShort(parsed),
+            shortDay: period == AnalyticsPeriod.month
+                ? '${parsed.day}'
+                : RuDates.weekdayShort(parsed),
             label: RuDates.weekdayDayMonth(parsed),
             revenue: rev,
             records: rec,
@@ -200,6 +203,12 @@ class StudioApiRepository {
       throw ApiError(message: error.message);
     }
   }
+
+  /// `GET /mobile/v2/analytics?period=week&date=YYYY-MM-DD` — реальная выручка за неделю.
+  Future<WeeklyAnalyticsSummary> fetchWeeklyAnalytics({
+    required DateTime date,
+    String? employeeId,
+  }) => fetchAnalytics(date: date, employeeId: employeeId);
 
   /// Загрузка услуг компании (`GET /mobile/services` для админов, `GET /mobile/services/list` для мастеров).
   Future<List<ServiceItem>> fetchServices({

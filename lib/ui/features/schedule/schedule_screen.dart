@@ -300,9 +300,9 @@ class _NotificationBellButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final hasUnread = unreadCount > 0;
+    const size = SabtSize.iconButton;
     final shape = ContinuousRectangleBorder(
-      borderRadius: BorderRadius.circular(24),
-      side: BorderSide(color: hasUnread ? c.primaryTintStrong : c.border),
+      borderRadius: BorderRadius.circular(size * 0.56),
     );
 
     void handleTap() {
@@ -325,24 +325,22 @@ class _NotificationBellButton extends StatelessWidget {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                Material(
-                  color: hasUnread ? c.primaryTint : c.surface,
-                  shape: shape,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: handleTap,
-                    customBorder: shape,
-                    child: SizedBox.square(
-                      dimension: SabtSize.iconButton,
-                      child: Center(
-                        child: Icon(
-                          hasUnread
-                              ? AppIcons.notificationActive
-                              : AppIcons.notification,
-                          size: 20,
-                          color: hasUnread ? c.primary : c.textPrimary,
-                        ),
-                      ),
+                SabtIconBadge(
+                  icon: hasUnread
+                      ? AppIcons.notificationActive
+                      : AppIcons.notification,
+                  tone: SabtIconTone.violet,
+                  size: size,
+                  iconSize: 20,
+                ),
+                Positioned.fill(
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      onTap: handleTap,
+                      customBorder: shape,
+                      splashColor: Colors.white.withValues(alpha: 0.22),
+                      highlightColor: Colors.white.withValues(alpha: 0.12),
                     ),
                   ),
                 ),
@@ -408,11 +406,15 @@ class _TimelineSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading && appointments.isEmpty) {
+    final hasContent = filter == ScheduleFilter.free
+        ? freeSlots.isNotEmpty
+        : appointments.isNotEmpty;
+
+    if (isLoading && !hasContent) {
       return const _ScheduleSkeleton();
     }
 
-    if (errorMessage != null && appointments.isEmpty) {
+    if (errorMessage != null && !hasContent) {
       return _EmptyCard(
         title: 'Не удалось загрузить расписание',
         subtitle: errorMessage!,

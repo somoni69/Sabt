@@ -77,16 +77,31 @@ class MoreScreen extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: SabtSpace.l),
-                  const _GroupHeader('Итоги за неделю'),
+                  AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    switchInCurve: const Cubic(0.23, 1, 0.32, 1),
+                    layoutBuilder: (currentChild, previousChildren) => Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [...previousChildren, ?currentChild],
+                    ),
+                    child: _GroupHeader(
+                      viewModel.analyticsPeriod.sectionTitle,
+                      key: ValueKey(viewModel.analyticsPeriod),
+                    ),
+                  ),
                   WeeklyRevenueChart(
                     points: viewModel.weeklyRevenue,
                     totalRevenue: viewModel.weekRevenueTotal,
                     maxRevenue: viewModel.maxDailyRevenue,
                     selectedIndex: viewModel.selectedChartIndex,
                     onSelectIndex: viewModel.selectChartIndex,
+                    period: viewModel.analyticsPeriod,
+                    onTogglePeriod: viewModel.toggleAnalyticsPeriod,
                     isLoading: viewModel.isLoadingAnalytics,
                     errorMessage: viewModel.analyticsError,
-                    onRetry: viewModel.loadWeeklyAnalytics,
+                    onRetry: viewModel.loadAnalytics,
                   ),
                   if (profile.bookingPath.isNotEmpty ||
                       viewModel.canEditSchedule) ...[
@@ -213,8 +228,7 @@ class _AccountCard extends StatelessWidget {
         : (TjPhone.pretty(user!.phone).isNotEmpty
               ? TjPhone.pretty(user!.phone)
               : user!.phone);
-    final role = user?.role.displayLabel;
-    final subtitle = role != null && user != null ? '$role · $phone' : phone;
+    final subtitle = phone;
     final avatarUrl = user?.avatar?.trim();
     final radius = BorderRadius.circular(SabtRadius.grouped);
 
@@ -249,7 +263,7 @@ class _AccountCard extends StatelessWidget {
                     height: SabtSize.avatar,
                     decoration: BoxDecoration(
                       color: c.primaryTint,
-                      borderRadius: BorderRadius.circular(SabtRadius.button),
+                      shape: BoxShape.circle,
                     ),
                     clipBehavior: Clip.antiAlias,
                     alignment: Alignment.center,
@@ -312,7 +326,7 @@ class _AccountCard extends StatelessWidget {
 }
 
 class _GroupHeader extends StatelessWidget {
-  const _GroupHeader(this.title);
+  const _GroupHeader(this.title, {super.key});
 
   final String title;
 

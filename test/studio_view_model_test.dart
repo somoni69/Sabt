@@ -230,5 +230,33 @@ void main() {
       ]);
       expect(WorkDay.toScheduleMap(workDays).containsKey('saturday'), isFalse);
     });
+
+    test(
+      'toggling analytics period switches between week and month via API',
+      () async {
+        final (vm, backend) = await createBoundVm();
+        addTearDown(vm.dispose);
+
+        expect(vm.analyticsPeriod, AnalyticsPeriod.week);
+        expect(vm.weekRevenueTotal, 1060);
+        expect(vm.weeklyRevenue.length, 7);
+        expect(backend.analyticsPeriodsRequested, isNotEmpty);
+        expect(backend.analyticsPeriodsRequested, everyElement('week'));
+
+        backend.analyticsPeriodsRequested.clear();
+        await vm.toggleAnalyticsPeriod();
+        expect(vm.analyticsPeriod, AnalyticsPeriod.month);
+        expect(vm.weekRevenueTotal, 2480);
+        expect(vm.weeklyRevenue.length, 12);
+        expect(vm.weeklyRevenue.first.shortDay, '1');
+        expect(vm.weeklyRevenue[vm.selectedChartIndex].dateKey, '2026-12-03');
+        expect(backend.analyticsPeriodsRequested, ['month']);
+
+        await vm.toggleAnalyticsPeriod();
+        expect(vm.analyticsPeriod, AnalyticsPeriod.week);
+        expect(vm.weekRevenueTotal, 1060);
+        expect(vm.weeklyRevenue.length, 7);
+      },
+    );
   });
 }

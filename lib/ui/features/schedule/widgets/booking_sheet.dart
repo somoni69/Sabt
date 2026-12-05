@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sabt/core/network/api_error.dart';
@@ -45,10 +44,29 @@ class _BookingSheetBody extends StatefulWidget {
   State<_BookingSheetBody> createState() => _BookingSheetBodyState();
 }
 
+enum _DayPeriod {
+  morning('Утро'),
+  day('День'),
+  evening('Вечер');
+
+  const _DayPeriod(this.label);
+
+  final String label;
+
+  static _DayPeriod fromMinutes(int minutes) {
+    final hour = minutes ~/ 60;
+    if (hour < 12) return _DayPeriod.morning;
+    if (hour < 17) return _DayPeriod.day;
+    return _DayPeriod.evening;
+  }
+}
+
 class _BookingSheetBodyState extends State<_BookingSheetBody> {
   late BookingMode _mode;
   String? _selectedServiceId;
   late String _selectedTime;
+  late _DayPeriod _selectedPeriod;
+  late bool _timeManuallyPicked;
   bool _submitting = false;
   String? _error;
 
@@ -64,10 +82,19 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
     _selectedServiceId = activeServices.isNotEmpty
         ? activeServices.first.id
         : null;
-    final freeSlots = widget.viewModel.selectedDayFreeSlots;
+    final initialDuration = activeServices.isNotEmpty
+        ? activeServices.first.durationMinutes
+        : 30;
+    final availableSlots = widget.viewModel.bookingSlotsForDuration(
+      initialDuration,
+    );
     _selectedTime =
         widget.prefillTime ??
-        (freeSlots.isNotEmpty ? freeSlots.first : '10:00');
+        (availableSlots.isNotEmpty ? availableSlots.first : '10:00');
+    _timeManuallyPicked = widget.prefillTime != null;
+    _selectedPeriod = _DayPeriod.fromMinutes(
+      _parseTimeMinutes(_selectedTime) ?? 10 * 60,
+    );
   }
 
   @override
@@ -99,21 +126,28 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
       ),
     );
     if (pickedId != null && mounted) {
-      setState(() => _selectedServiceId = pickedId);
-    }
-  }
-
-  Future<void> _openTimePicker() async {
-    FocusScope.of(context).unfocus();
-    final initialMinutes = _parseTimeMinutes(_selectedTime) ?? 10 * 60;
-    final pickedMinutes = await _showExactTimePicker(
-      context,
-      initialMinutes: initialMinutes,
-    );
-    if (pickedMinutes != null && mounted) {
-      setState(
-        () => _selectedTime = TimeRangeMinutes.formatMinutes(pickedMinutes),
-      );
+      setState(() {
+        _selectedServiceId = pickedId;
+        if (!_timeManuallyPicked) {
+          final nextService = _findSelectedService(activeServices);
+          final nextDuration = nextService?.durationMinutes ?? 30;
+          final currentMins = _parseTimeMinutes(_selectedTime) ?? 10 * 60;
+          if (widget.viewModel.hasAppointmentConflict(
+            currentMins,
+            nextDuration,
+          )) {
+            final nextSlots = widget.viewModel.bookingSlotsForDuration(
+              nextDuration,
+            );
+            if (nextSlots.isNotEmpty) {
+              _selectedTime = nextSlots.first;
+              _selectedPeriod = _DayPeriod.fromMinutes(
+                _parseTimeMinutes(_selectedTime) ?? 10 * 60,
+              );
+            }
+          }
+        }
+      });
     }
   }
 
@@ -126,39 +160,35 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
     return h * 60 + m;
   }
 
-  /// Отбирает до 4 компактных отрезков дня из свободных окон (приоритет: 10:00, 12:00, 14:00, 16:00).
-  static List<String> _pickQuickIntervals(List<String> freeSlots) {
-    if (freeSlots.length <= 4) return freeSlots;
-    const anchors = ['10:00', '12:00', '14:00', '16:00', '18:00'];
-    final picked = <String>[];
-    for (final anchor in anchors) {
-      if (freeSlots.contains(anchor)) {
-        picked.add(anchor);
-        if (picked.length == 4) return picked;
-      }
-    }
-
-    // Если части якорных часов нет среди свободных — добираем слоты с шагом >= 2 ч.
-    for (final slot in freeSlots) {
-      if (picked.contains(slot)) continue;
-      final mins = _parseTimeMinutes(slot);
+  static Map<_DayPeriod, List<BookingTimeSlot>> _groupSlotsByPeriod(
+    List<BookingTimeSlot> slots,
+    String selectedTime,
+    bool selectedIsBusy,
+  ) {
+    final grouped = <_DayPeriod, List<BookingTimeSlot>>{
+      _DayPeriod.morning: <BookingTimeSlot>[],
+      _DayPeriod.day: <BookingTimeSlot>[],
+      _DayPeriod.evening: <BookingTimeSlot>[],
+    };
+    final byTime = <String, BookingTimeSlot>{
+      for (final slot in slots) slot.time: slot,
+    };
+    byTime.putIfAbsent(
+      selectedTime,
+      () => BookingTimeSlot(time: selectedTime, isBusy: selectedIsBusy),
+    );
+    final sorted = byTime.values.toList()
+      ..sort(
+        (a, b) => (_parseTimeMinutes(a.time) ?? 0).compareTo(
+          _parseTimeMinutes(b.time) ?? 0,
+        ),
+      );
+    for (final slot in sorted) {
+      final mins = _parseTimeMinutes(slot.time);
       if (mins == null) continue;
-      final farEnough = picked.every((p) {
-        final pm = _parseTimeMinutes(p);
-        return pm == null || (mins - pm).abs() >= 120;
-      });
-      if (farEnough) {
-        picked.add(slot);
-        if (picked.length == 4) break;
-      }
+      grouped[_DayPeriod.fromMinutes(mins)]!.add(slot);
     }
-
-    picked.sort((a, b) {
-      final ma = _parseTimeMinutes(a) ?? 0;
-      final mb = _parseTimeMinutes(b) ?? 0;
-      return ma.compareTo(mb);
-    });
-    return picked;
+    return grouped;
   }
 
   Future<void> _submit() async {
@@ -213,7 +243,6 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
     final activeServices = widget.viewModel.activeServices;
     final currentService = _findSelectedService(activeServices);
     final durationMinutes = currentService?.durationMinutes ?? 30;
-    final quickSlots = _pickQuickIntervals(widget.viewModel.bookingFreeSlots);
     final dayLabel = widget.viewModel.selectedDay.label;
     final startMinutes = _parseTimeMinutes(_selectedTime) ?? 10 * 60;
     final endTime = TimeRangeMinutes.formatMinutes(
@@ -222,6 +251,14 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
     final hasConflict = widget.viewModel.hasAppointmentConflict(
       startMinutes,
       durationMinutes,
+    );
+    final timeGrid = widget.viewModel.bookingTimeGridForDuration(
+      durationMinutes,
+    );
+    final slotsByPeriod = _groupSlotsByPeriod(
+      timeGrid,
+      _selectedTime,
+      hasConflict,
     );
 
     return SabtSheet(
@@ -273,37 +310,51 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
                   _openServicePicker(activeServices, currentService?.id),
             ),
           const SizedBox(height: SabtSpace.l),
-          Text(
-            'Время · $dayLabel',
-            style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
-          ),
-          const SizedBox(height: 6),
-          _TimeSelectorField(
-            startTime: _selectedTime,
-            endTime: endTime,
-            hasConflict: hasConflict,
-            onTap: _openTimePicker,
-          ),
-          if (quickSlots.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                for (var i = 0; i < quickSlots.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
-                    child: _TimeChip(
-                      time: quickSlots[i],
-                      selected: quickSlots[i] == _selectedTime,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _selectedTime = quickSlots[i]);
-                      },
-                    ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Время · $dayLabel',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: SabtText.footnoteMedium.copyWith(
+                    color: c.textSecondary,
                   ),
-                ],
-              ],
-            ),
-          ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: hasConflict ? c.warningBg : c.primaryTint,
+                  borderRadius: BorderRadius.circular(SabtRadius.badge),
+                ),
+                child: Text(
+                  '$_selectedTime – $endTime',
+                  style: SabtText.captionStrong.copyWith(
+                    color: hasConflict ? c.warning : c.onPrimaryTint,
+                    fontFeatures: SabtText.tabular,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _PeriodTimeSlotsPicker(
+            selectedPeriod: _selectedPeriod,
+            selectedTime: _selectedTime,
+            slotsByPeriod: slotsByPeriod,
+            hasConflict: hasConflict,
+            onPeriodChanged: (period) =>
+                setState(() => _selectedPeriod = period),
+            onTimeSelected: (time) {
+              HapticFeedback.selectionClick();
+              setState(() {
+                _selectedTime = time;
+                _timeManuallyPicked = true;
+              });
+            },
+          ),
           const SizedBox(height: SabtSpace.l),
           if (_mode == BookingMode.standard) ...[
             Text(
@@ -662,171 +713,209 @@ class _ServicePickerRow extends StatelessWidget {
   }
 }
 
-class _TimeSelectorField extends StatelessWidget {
-  const _TimeSelectorField({
-    required this.startTime,
-    required this.endTime,
+class _PeriodTimeSlotsPicker extends StatelessWidget {
+  const _PeriodTimeSlotsPicker({
+    required this.selectedPeriod,
+    required this.selectedTime,
+    required this.slotsByPeriod,
     required this.hasConflict,
-    required this.onTap,
+    required this.onPeriodChanged,
+    required this.onTimeSelected,
   });
 
-  final String startTime;
-  final String endTime;
+  final _DayPeriod selectedPeriod;
+  final String selectedTime;
+  final Map<_DayPeriod, List<BookingTimeSlot>> slotsByPeriod;
   final bool hasConflict;
-  final VoidCallback onTap;
+  final ValueChanged<_DayPeriod> onPeriodChanged;
+  final ValueChanged<String> onTimeSelected;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final radius = BorderRadius.circular(SabtRadius.button);
+    final slots = slotsByPeriod[selectedPeriod] ?? const <BookingTimeSlot>[];
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
-    void handleTap() {
-      HapticFeedback.selectionClick();
-      onTap();
-    }
-
-    return Semantics(
-      button: true,
-      label:
-          'Время: $startTime – $endTime. Нажмите, чтобы выбрать точное время',
-      onTap: handleTap,
-      excludeSemantics: true,
-      child: Material(
-        color: c.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: hasConflict ? c.warning : c.border),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SabtSegmented<_DayPeriod>(
+          segments: const [
+            SabtSegment(_DayPeriod.morning, 'Утро'),
+            SabtSegment(_DayPeriod.day, 'День'),
+            SabtSegment(_DayPeriod.evening, 'Вечер'),
+          ],
+          value: selectedPeriod,
+          onChanged: onPeriodChanged,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: handleTap,
-          borderRadius: radius,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                SabtIconBadge(
-                  icon: AppIcons.clock,
-                  tone: hasConflict ? SabtIconTone.amber : SabtIconTone.violet,
-                  size: 38,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '$startTime – $endTime',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: SabtText.calloutStrong.copyWith(
-                          color: c.textPrimary,
-                          fontFeatures: SabtText.tabular,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        hasConflict
-                            ? 'Пересекается с существующей записью'
-                            : 'Нажмите, чтобы выбрать точное время',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: SabtText.caption.copyWith(
-                          color: hasConflict ? c.warning : c.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(AppIcons.chevronRight, size: 18, color: c.textTertiary),
-              ],
+        const SizedBox(height: 10),
+        AnimatedSize(
+          duration: duration,
+          curve: const Cubic(0.23, 1, 0.32, 1),
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: duration,
+            switchInCurve: const Cubic(0.23, 1, 0.32, 1),
+            switchOutCurve: Curves.easeOut,
+            layoutBuilder: (currentChild, previousChildren) => Stack(
+              alignment: Alignment.topLeft,
+              children: [...previousChildren, ?currentChild],
             ),
+            child: slots.isEmpty
+                ? Container(
+                    key: ValueKey('empty-${selectedPeriod.name}'),
+                    width: double.infinity,
+                    height: SabtSize.minTouch,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(SabtRadius.tile),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Text(
+                      'Свободных слотов нет',
+                      style: SabtText.footnote.copyWith(color: c.textTertiary),
+                    ),
+                  )
+                : LayoutBuilder(
+                    key: ValueKey('grid-${selectedPeriod.name}'),
+                    builder: (context, constraints) {
+                      const columns = 4;
+                      const gap = 8.0;
+                      final itemWidth =
+                          (constraints.maxWidth - gap * (columns - 1)) /
+                          columns;
+
+                      return SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          spacing: gap,
+                          runSpacing: gap,
+                          children: [
+                            for (final slot in slots)
+                              SizedBox(
+                                width: itemWidth,
+                                child: _TimeSlotTile(
+                                  time: slot.time,
+                                  selected: slot.time == selectedTime,
+                                  busy: slot.isBusy,
+                                  conflict:
+                                      slot.time == selectedTime && hasConflict,
+                                  onTap: () => onTimeSelected(slot.time),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
           ),
         ),
-      ),
+        if (hasConflict) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(AppIcons.warning, size: 15, color: c.warning),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Пересекается с существующей записью',
+                  style: SabtText.caption.copyWith(color: c.warning),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }
 
-Future<int?> _showExactTimePicker(
-  BuildContext context, {
-  required int initialMinutes,
-}) {
-  final clamped = initialMinutes.clamp(0, 23 * 60 + 59);
-  final initHour = clamped ~/ 60;
-  final initMin = clamped % 60;
-  final minuteInterval = initMin % 5 == 0 ? 5 : 1;
-  var selectedMinutes = clamped;
-
-  return showSabtSheet<int>(
-    context,
-    builder: (sheetCtx) => SabtSheet(
-      title: 'Выберите время',
-      showDividers: false,
-      circularCloseButton: true,
-      footer: SabtButton(
-        label: 'Выбрать',
-        expand: true,
-        onPressed: () => Navigator.of(sheetCtx).pop(selectedMinutes),
-      ),
-      child: SizedBox(
-        height: 200,
-        child: CupertinoDatePicker(
-          mode: CupertinoDatePickerMode.time,
-          use24hFormat: true,
-          minuteInterval: minuteInterval,
-          initialDateTime: DateTime(2026, 1, 1, initHour, initMin),
-          onDateTimeChanged: (dt) {
-            selectedMinutes = dt.hour * 60 + dt.minute;
-          },
-        ),
-      ),
-    ),
-  );
-}
-
-class _TimeChip extends StatelessWidget {
-  const _TimeChip({
+class _TimeSlotTile extends StatelessWidget {
+  const _TimeSlotTile({
     required this.time,
     required this.selected,
+    required this.busy,
+    required this.conflict,
     required this.onTap,
   });
 
   final String time;
   final bool selected;
+  final bool busy;
+  final bool conflict;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final radius = BorderRadius.circular(SabtRadius.buttonSmall);
+    final radius = BorderRadius.circular(SabtRadius.tile);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 140);
+
+    final bgColor = conflict
+        ? c.warningBg
+        : selected
+        ? c.primary
+        : busy
+        ? c.bg
+        : c.surface;
+    final borderColor = conflict
+        ? c.warning
+        : selected
+        ? c.primary
+        : busy
+        ? c.divider
+        : c.border;
+    final textColor = conflict
+        ? c.warning
+        : selected
+        ? c.onPrimary
+        : busy
+        ? c.textTertiary
+        : c.textPrimary;
 
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Время $time',
+      label: busy ? 'Время $time, занято' : 'Время $time',
       onTap: onTap,
       excludeSemantics: true,
-      child: Material(
-        color: selected ? c.primary : c.surface,
-        shape: RoundedRectangleBorder(
+      child: AnimatedContainer(
+        duration: duration,
+        curve: const Cubic(0.23, 1, 0.32, 1),
+        height: SabtSize.minTouch,
+        decoration: BoxDecoration(
+          color: bgColor,
           borderRadius: radius,
-          side: BorderSide(color: selected ? c.primary : c.border),
+          border: Border.all(color: borderColor),
         ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: SizedBox(
-            height: 34,
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
             child: Center(
               child: Text(
                 time,
-                style: (selected ? SabtText.captionStrong : SabtText.caption)
-                    .copyWith(
-                      color: selected ? c.onPrimary : c.textSecondary,
-                      fontFeatures: SabtText.tabular,
-                    ),
+                style:
+                    (selected
+                            ? SabtText.footnoteStrong
+                            : busy
+                            ? SabtText.footnote
+                            : SabtText.footnoteMedium)
+                        .copyWith(
+                          color: textColor,
+                          decoration: busy && !selected
+                              ? TextDecoration.lineThrough
+                              : null,
+                          decorationColor: c.textTertiary,
+                          fontFeatures: SabtText.tabular,
+                        ),
               ),
             ),
           ),

@@ -26,16 +26,14 @@ class _SabtCalendarSheetBody extends StatefulWidget {
   State<_SabtCalendarSheetBody> createState() => _SabtCalendarSheetBodyState();
 }
 
-class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody>
-    with SingleTickerProviderStateMixin {
+class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody> {
   static const _easeOut = Cubic(0.23, 1, 0.32, 1);
   static const _weekdaysSingle = ['П', 'В', 'С', 'Ч', 'П', 'С', 'В'];
+  static const _calendarGridHeight = 6 * 44.0 + 5 * 6.0;
 
   late DateTime _pickedDate;
   late DateTime _visibleMonth;
-  late final AnimationController _enterController;
-  late final Animation<double> _enterFade;
-  late final Animation<Offset> _enterSlide;
+  final Set<int> _loadedMonths = <int>{};
 
   /// Направление анимации смены месяца: `+1` (вперёд), `-1` (назад).
   int _monthDirection = 1;
@@ -46,42 +44,38 @@ class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody>
     super.initState();
     _pickedDate = RuDates.dateOnly(widget.viewModel.selectedDate);
     _visibleMonth = DateTime(_pickedDate.year, _pickedDate.month);
-
-    _enterController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 220),
-    );
-    final curved = CurvedAnimation(parent: _enterController, curve: _easeOut);
-    _enterFade = Tween<double>(begin: 0, end: 1).animate(curved);
-    _enterSlide = Tween<Offset>(
-      begin: const Offset(0, 0.03),
-      end: Offset.zero,
-    ).animate(curved);
-
-    _enterController.forward();
-    _loadVisibleMonthCounts();
+    _loadMonthCountsIfNeeded(_visibleMonth);
   }
 
-  void _loadVisibleMonthCounts() {
-    final firstDay = DateTime(_visibleMonth.year, _visibleMonth.month);
-    final lastDay = DateTime(_visibleMonth.year, _visibleMonth.month + 1, 0);
+  void _loadMonthCountsIfNeeded(DateTime month) {
+    final key = month.year * 12 + month.month;
+    if (!_loadedMonths.add(key)) return;
+    final firstDay = DateTime(month.year, month.month);
+    final lastDay = DateTime(month.year, month.month + 1, 0);
     unawaited(widget.viewModel.loadCountsForRange(from: firstDay, to: lastDay));
-  }
-
-  @override
-  void dispose() {
-    _enterController.dispose();
-    super.dispose();
   }
 
   void _shiftMonth(int delta) {
     if (delta == 0) return;
     HapticFeedback.selectionClick();
+    final target = DateTime(_visibleMonth.year, _visibleMonth.month + delta);
     setState(() {
       _monthDirection = delta > 0 ? 1 : -1;
-      _visibleMonth = DateTime(_visibleMonth.year, _visibleMonth.month + delta);
+      _visibleMonth = target;
     });
-    _loadVisibleMonthCounts();
+    _loadMonthCountsIfNeeded(target);
+  }
+
+  void _onPagerMonthChanged(DateTime month) {
+    final nextIdx = month.year * 12 + month.month;
+    final currentIdx = _visibleMonth.year * 12 + _visibleMonth.month;
+    if (nextIdx == currentIdx) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _monthDirection = nextIdx > currentIdx ? 1 : -1;
+      _visibleMonth = month;
+    });
+    _loadMonthCountsIfNeeded(month);
   }
 
   void _shiftYear(int delta) {
@@ -101,7 +95,7 @@ class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody>
       _visibleMonth = target;
       _pickingMonthYear = false;
     });
-    _loadVisibleMonthCounts();
+    _loadMonthCountsIfNeeded(target);
   }
 
   void _selectDate(DateTime date) {
@@ -120,22 +114,7 @@ class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody>
       _pickedDate = normalized;
       _pickingMonthYear = false;
     });
-    if (monthChanged) _loadVisibleMonthCounts();
-  }
-
-  List<DateTime?> _buildMonthSlots(DateTime month) {
-    final firstOfMonth = DateTime(month.year, month.month);
-    final leadingBlanks = firstOfMonth.weekday - 1; // Пн = 0 .. Вс = 6
-    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
-    final totalUsed = leadingBlanks + daysInMonth;
-    final rows = ((totalUsed + 6) ~/ 7).clamp(5, 6);
-    final totalSlots = rows * 7;
-
-    return List<DateTime?>.generate(totalSlots, (index) {
-      final dayNumber = index - leadingBlanks + 1;
-      if (dayNumber < 1 || dayNumber > daysInMonth) return null;
-      return DateTime(month.year, month.month, dayNumber);
-    }, growable: false);
+    if (monthChanged) _loadMonthCountsIfNeeded(targetMonth);
   }
 
   @override
@@ -146,7 +125,7 @@ class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody>
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final switchDuration = reducedMotion
         ? Duration.zero
-        : const Duration(milliseconds: 220);
+        : const Duration(milliseconds: 200);
 
     final quickOptions = [
       ('Вчера', today.subtract(const Duration(days: 1))),
@@ -154,166 +133,8 @@ class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody>
       ('Завтра', today.add(const Duration(days: 1))),
     ];
 
-    final monthKey = ValueKey(_visibleMonth.year * 12 + _visibleMonth.month);
-    final slots = _buildMonthSlots(_visibleMonth);
-
-    Widget buildContent() => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            for (var i = 0; i < quickOptions.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Expanded(
-                child: _QuickDatePill(
-                  label: quickOptions[i].$1,
-                  selected: RuDates.isSameDay(quickOptions[i].$2, _pickedDate),
-                  onTap: () => _selectDate(quickOptions[i].$2),
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: SabtSpace.l),
-        Row(
-          children: [
-            InkWell(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() => _pickingMonthYear = !_pickingMonthYear);
-              },
-              borderRadius: BorderRadius.circular(SabtRadius.badge),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ClipRect(
-                      child: AnimatedSwitcher(
-                        duration: switchDuration,
-                        switchInCurve: _easeOut,
-                        switchOutCurve: _easeOut,
-                        child: Text(
-                          _pickingMonthYear
-                              ? '${_visibleMonth.year} г.'
-                              : RuDates.monthYear(_visibleMonth),
-                          key: ValueKey(
-                            '${_pickingMonthYear}_${_visibleMonth.year}_${_visibleMonth.month}',
-                          ),
-                          style: SabtText.calloutStrong.copyWith(
-                            color: c.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    AnimatedRotation(
-                      turns: _pickingMonthYear ? 0.5 : 0.0,
-                      duration: switchDuration,
-                      curve: _easeOut,
-                      child: Icon(
-                        AppIcons.chevronDown,
-                        size: 16,
-                        color: c.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const Spacer(),
-            _PlainArrowButton(
-              tooltip: _pickingMonthYear
-                  ? 'Предыдущий год'
-                  : 'Предыдущий месяц',
-              icon: AppIcons.chevronLeft,
-              onPressed: () =>
-                  _pickingMonthYear ? _shiftYear(-1) : _shiftMonth(-1),
-            ),
-            const SizedBox(width: 4),
-            _PlainArrowButton(
-              tooltip: _pickingMonthYear ? 'Следующий год' : 'Следующий месяц',
-              icon: AppIcons.chevronRight,
-              onPressed: () =>
-                  _pickingMonthYear ? _shiftYear(1) : _shiftMonth(1),
-            ),
-          ],
-        ),
-        const SizedBox(height: SabtSpace.m),
-        AnimatedSwitcher(
-          duration: switchDuration,
-          switchInCurve: _easeOut,
-          switchOutCurve: _easeOut,
-          child: _pickingMonthYear
-              ? _MonthPickerGrid(
-                  key: ValueKey('months_${_visibleMonth.year}'),
-                  year: _visibleMonth.year,
-                  selectedMonth: _visibleMonth.month,
-                  onPickMonth: _pickMonthFromGrid,
-                )
-              : RepaintBoundary(
-                  key: const ValueKey('days_view'),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onHorizontalDragEnd: (details) {
-                      final velocity = details.primaryVelocity ?? 0;
-                      if (velocity.abs() < 240) return;
-                      _shiftMonth(velocity < 0 ? 1 : -1);
-                    },
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            for (var i = 0; i < _weekdaysSingle.length; i++)
-                              Expanded(
-                                child: Text(
-                                  _weekdaysSingle[i],
-                                  textAlign: TextAlign.center,
-                                  style: SabtText.footnoteMedium.copyWith(
-                                    color: c.textPrimary,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        ClipRect(
-                          child: AnimatedSwitcher(
-                            duration: switchDuration,
-                            switchInCurve: _easeOut,
-                            switchOutCurve: _easeOut,
-                            transitionBuilder: (child, animation) {
-                              final isIncoming = child.key == monthKey;
-                              final beginDx = isIncoming
-                                  ? 0.14 * _monthDirection
-                                  : -0.14 * _monthDirection;
-                              return FadeTransition(
-                                opacity: animation,
-                                child: SlideTransition(
-                                  position: Tween<Offset>(
-                                    begin: Offset(beginDx, 0),
-                                    end: Offset.zero,
-                                  ).animate(animation),
-                                  child: child,
-                                ),
-                              );
-                            },
-                            child: _MonthGrid(
-                              key: monthKey,
-                              slots: slots,
-                              pickedDate: _pickedDate,
-                              today: today,
-                              viewModel: vm,
-                              onSelectDate: _selectDate,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-        ),
-      ],
+    final titleKey = ValueKey(
+      '${_pickingMonthYear}_${_visibleMonth.year}_${_visibleMonth.month}',
     );
 
     return SabtSheet(
@@ -325,16 +146,306 @@ class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody>
         expand: true,
         onPressed: () => Navigator.of(context).pop(_pickedDate),
       ),
-      child: ListenableBuilder(
-        listenable: widget.viewModel,
-        builder: (context, _) {
-          final body = buildContent();
-          return reducedMotion
-              ? body
-              : FadeTransition(
-                  opacity: _enterFade,
-                  child: SlideTransition(position: _enterSlide, child: body),
-                );
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              for (var i = 0; i < quickOptions.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: _QuickDatePill(
+                    label: quickOptions[i].$1,
+                    selected: RuDates.isSameDay(
+                      quickOptions[i].$2,
+                      _pickedDate,
+                    ),
+                    onTap: () => _selectDate(quickOptions[i].$2),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: SabtSpace.l),
+          Row(
+            children: [
+              InkWell(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _pickingMonthYear = !_pickingMonthYear);
+                },
+                borderRadius: BorderRadius.circular(SabtRadius.badge),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipRect(
+                        child: AnimatedSwitcher(
+                          duration: switchDuration,
+                          layoutBuilder: (currentChild, previousChildren) =>
+                              Stack(
+                                alignment: Alignment.centerLeft,
+                                children: [...previousChildren, ?currentChild],
+                              ),
+                          transitionBuilder: (child, animation) {
+                            final isIncoming = child.key == titleKey;
+                            if (!isIncoming) {
+                              return FadeTransition(
+                                opacity: CurvedAnimation(
+                                  parent: animation,
+                                  curve: const Interval(
+                                    0.55,
+                                    1.0,
+                                    curve: Curves.easeOut,
+                                  ),
+                                ),
+                                child: child,
+                              );
+                            }
+                            final curvedIn = CurvedAnimation(
+                              parent: animation,
+                              curve: const Interval(0.4, 1.0, curve: _easeOut),
+                            );
+                            return FadeTransition(
+                              opacity: curvedIn,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: Offset(0.08 * _monthDirection, 0),
+                                  end: Offset.zero,
+                                ).animate(curvedIn),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: Text(
+                            _pickingMonthYear
+                                ? '${_visibleMonth.year} г.'
+                                : RuDates.monthYear(_visibleMonth),
+                            key: titleKey,
+                            style: SabtText.calloutStrong.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      AnimatedRotation(
+                        turns: _pickingMonthYear ? 0.5 : 0.0,
+                        duration: switchDuration,
+                        curve: _easeOut,
+                        child: Icon(
+                          AppIcons.chevronDown,
+                          size: 16,
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Spacer(),
+              _PlainArrowButton(
+                tooltip: _pickingMonthYear
+                    ? 'Предыдущий год'
+                    : 'Предыдущий месяц',
+                icon: AppIcons.chevronLeft,
+                onPressed: () =>
+                    _pickingMonthYear ? _shiftYear(-1) : _shiftMonth(-1),
+              ),
+              const SizedBox(width: 4),
+              _PlainArrowButton(
+                tooltip: _pickingMonthYear
+                    ? 'Следующий год'
+                    : 'Следующий месяц',
+                icon: AppIcons.chevronRight,
+                onPressed: () =>
+                    _pickingMonthYear ? _shiftYear(1) : _shiftMonth(1),
+              ),
+            ],
+          ),
+          const SizedBox(height: SabtSpace.m),
+          AnimatedSwitcher(
+            duration: switchDuration,
+            switchInCurve: _easeOut,
+            switchOutCurve: Curves.easeOut,
+            child: _pickingMonthYear
+                ? _MonthPickerGrid(
+                    key: ValueKey('months_${_visibleMonth.year}'),
+                    year: _visibleMonth.year,
+                    selectedMonth: _visibleMonth.month,
+                    onPickMonth: _pickMonthFromGrid,
+                  )
+                : Column(
+                    key: const ValueKey('days_view'),
+                    children: [
+                      Row(
+                        children: [
+                          for (var i = 0; i < _weekdaysSingle.length; i++)
+                            Expanded(
+                              child: Text(
+                                _weekdaysSingle[i],
+                                textAlign: TextAlign.center,
+                                style: SabtText.footnoteMedium.copyWith(
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: _calendarGridHeight,
+                        child: _CalendarMonthPager(
+                          visibleMonth: _visibleMonth,
+                          pickedDate: _pickedDate,
+                          today: today,
+                          viewModel: vm,
+                          reducedMotion: reducedMotion,
+                          onSelectDate: _selectDate,
+                          onMonthSwiped: _onPagerMonthChanged,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CalendarMonthPager extends StatefulWidget {
+  const _CalendarMonthPager({
+    required this.visibleMonth,
+    required this.pickedDate,
+    required this.today,
+    required this.viewModel,
+    required this.reducedMotion,
+    required this.onSelectDate,
+    required this.onMonthSwiped,
+  });
+
+  final DateTime visibleMonth;
+  final DateTime pickedDate;
+  final DateTime today;
+  final StudioViewModel viewModel;
+  final bool reducedMotion;
+  final ValueChanged<DateTime> onSelectDate;
+  final ValueChanged<DateTime> onMonthSwiped;
+
+  @override
+  State<_CalendarMonthPager> createState() => _CalendarMonthPagerState();
+}
+
+class _CalendarMonthPagerState extends State<_CalendarMonthPager> {
+  static const _initialPage = 1200;
+  static const _easeOut = Cubic(0.23, 1, 0.32, 1);
+
+  late final DateTime _baseMonth;
+  late final PageController _pageController;
+  int? _animatingTargetPage;
+  int? _lastSwipedPage;
+
+  @override
+  void initState() {
+    super.initState();
+    _baseMonth = DateTime(widget.visibleMonth.year, widget.visibleMonth.month);
+    _pageController = PageController(initialPage: _initialPage);
+  }
+
+  int _pageForMonth(DateTime month) {
+    final diff =
+        (month.year - _baseMonth.year) * 12 + (month.month - _baseMonth.month);
+    return _initialPage + diff;
+  }
+
+  DateTime _monthForPage(int page) =>
+      DateTime(_baseMonth.year, _baseMonth.month + (page - _initialPage));
+
+  @override
+  void didUpdateWidget(covariant _CalendarMonthPager oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldIdx =
+        oldWidget.visibleMonth.year * 12 + oldWidget.visibleMonth.month;
+    final newIdx = widget.visibleMonth.year * 12 + widget.visibleMonth.month;
+    if (oldIdx == newIdx || !_pageController.hasClients) return;
+
+    final targetPage = _pageForMonth(widget.visibleMonth);
+    if (_lastSwipedPage == targetPage) {
+      _lastSwipedPage = null;
+      return;
+    }
+    _lastSwipedPage = null;
+
+    final currentPage = _pageController.page;
+    if (currentPage != null && (currentPage - targetPage).abs() < 0.001) return;
+
+    final distance = currentPage == null ? 1 : (targetPage - currentPage).abs();
+    if (widget.reducedMotion || distance > 3) {
+      _animatingTargetPage = null;
+      _pageController.jumpToPage(targetPage);
+      return;
+    }
+
+    _animatingTargetPage = targetPage;
+    unawaited(
+      _pageController
+          .animateToPage(
+            targetPage,
+            duration: const Duration(milliseconds: 240),
+            curve: _easeOut,
+          )
+          .whenComplete(() {
+            if (_animatingTargetPage == targetPage) {
+              _animatingTargetPage = null;
+            }
+          }),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollStartNotification>(
+      onNotification: (notification) {
+        if (notification.dragDetails != null) {
+          _animatingTargetPage = null;
+        }
+        return false;
+      },
+      child: PageView.builder(
+        controller: _pageController,
+        physics: const PageScrollPhysics(),
+        onPageChanged: (page) {
+          if (_animatingTargetPage != null) {
+            if (page == _animatingTargetPage) {
+              _animatingTargetPage = null;
+            }
+            return;
+          }
+          _lastSwipedPage = page;
+          widget.onMonthSwiped(_monthForPage(page));
+        },
+        itemBuilder: (context, page) {
+          final month = _monthForPage(page);
+          return RepaintBoundary(
+            child: _MonthGrid(
+              month: month,
+              pickedDate: widget.pickedDate,
+              today: widget.today,
+              viewModel: widget.viewModel,
+              onSelectDate: widget.onSelectDate,
+            ),
+          );
         },
       ),
     );
@@ -471,15 +582,14 @@ class _MonthTile extends StatelessWidget {
 
 class _MonthGrid extends StatelessWidget {
   const _MonthGrid({
-    super.key,
-    required this.slots,
+    required this.month,
     required this.pickedDate,
     required this.today,
     required this.viewModel,
     required this.onSelectDate,
   });
 
-  final List<DateTime?> slots;
+  final DateTime month;
   final DateTime pickedDate;
   final DateTime today;
   final StudioViewModel viewModel;
@@ -487,43 +597,64 @@ class _MonthGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = slots.length ~/ 7;
+    final firstOfMonth = DateTime(month.year, month.month);
+    final leadingBlanks = firstOfMonth.weekday - 1; // Пн = 0 .. Вс = 6
+    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+    final c = context.colors;
 
-    return Column(
-      children: [
-        for (var row = 0; row < rows; row++) ...[
-          if (row > 0) const SizedBox(height: 6),
-          Row(
-            children: [
-              for (var col = 0; col < 7; col++)
-                Expanded(
-                  child: switch (slots[row * 7 + col]) {
-                    final DateTime date => _CalendarDayCell(
-                      date: date,
-                      selected: RuDates.isSameDay(date, pickedDate),
-                      isToday: RuDates.isSameDay(date, today),
-                      isDayOff: viewModel.isWorkDayOff(date),
-                      bookingsCount: viewModel.appointmentsCountOnDate(date),
-                      onTap: () => onSelectDate(date),
+    return ListenableBuilder(
+      listenable: viewModel,
+      builder: (context, _) => Column(
+        children: [
+          for (var row = 0; row < 6; row++) ...[
+            if (row > 0) const SizedBox(height: 6),
+            Row(
+              children: [
+                for (var col = 0; col < 7; col++)
+                  Expanded(
+                    child: _buildSlot(
+                      dayNumber: row * 7 + col - leadingBlanks + 1,
+                      daysInMonth: daysInMonth,
+                      colors: c,
                     ),
-                    null => const SizedBox(height: 44),
-                  },
-                ),
-            ],
-          ),
+                  ),
+              ],
+            ),
+          ],
         ],
-      ],
+      ),
+    );
+  }
+
+  Widget _buildSlot({
+    required int dayNumber,
+    required int daysInMonth,
+    required SabtColors colors,
+  }) {
+    if (dayNumber < 1 || dayNumber > daysInMonth) {
+      return const SizedBox(height: 44);
+    }
+    final date = DateTime(month.year, month.month, dayNumber);
+    return _CalendarDayCell(
+      date: date,
+      selected: RuDates.isSameDay(date, pickedDate),
+      isToday: RuDates.isSameDay(date, today),
+      isDayOff: viewModel.isWorkDayOff(date),
+      bookingsCount: viewModel.appointmentsCountOnDate(date),
+      colors: colors,
+      onTap: () => onSelectDate(date),
     );
   }
 }
 
-class _CalendarDayCell extends StatefulWidget {
+class _CalendarDayCell extends StatelessWidget {
   const _CalendarDayCell({
     required this.date,
     required this.selected,
     required this.isToday,
     required this.isDayOff,
     required this.bookingsCount,
+    required this.colors,
     required this.onTap,
   });
 
@@ -532,95 +663,71 @@ class _CalendarDayCell extends StatefulWidget {
   final bool isToday;
   final bool isDayOff;
   final int bookingsCount;
+  final SabtColors colors;
   final VoidCallback onTap;
 
   @override
-  State<_CalendarDayCell> createState() => _CalendarDayCellState();
-}
-
-class _CalendarDayCellState extends State<_CalendarDayCell> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final reducedMotion = MediaQuery.disableAnimationsOf(context);
-
     final Color bg;
-    final Border? border;
+    final BorderSide side;
     final Color textColor;
 
-    if (widget.selected) {
-      bg = c.primary;
-      border = null;
-      textColor = c.onPrimary;
-    } else if (widget.isToday) {
+    if (selected) {
+      bg = colors.primary;
+      side = BorderSide.none;
+      textColor = colors.onPrimary;
+    } else if (isToday) {
       bg = Colors.transparent;
-      border = Border.all(color: c.primary, width: 1.25);
-      textColor = c.primaryText;
-    } else if (widget.isDayOff) {
+      side = BorderSide(color: colors.primary, width: 1.25);
+      textColor = colors.primaryText;
+    } else if (isDayOff) {
       bg = Colors.transparent;
-      border = null;
-      textColor = c.textTertiary;
+      side = BorderSide.none;
+      textColor = colors.textTertiary;
     } else {
       bg = Colors.transparent;
-      border = null;
-      textColor = c.textPrimary;
+      side = BorderSide.none;
+      textColor = colors.textPrimary;
     }
 
-    final hasBookings = widget.bookingsCount > 0;
-    final dotColor = widget.selected
-        ? c.onPrimary.withValues(alpha: 0.9)
-        : c.primary;
+    final hasBookings = bookingsCount > 0;
+    final dotColor = selected
+        ? colors.onPrimary.withValues(alpha: 0.9)
+        : colors.primary;
 
     final semanticParts = [
-      '${RuDates.weekdayFull(widget.date)}, ${RuDates.dayMonth(widget.date)}',
-      if (widget.isToday) 'сегодня',
+      '${RuDates.weekdayFull(date)}, ${RuDates.dayMonth(date)}',
+      if (isToday) 'сегодня',
       if (hasBookings)
-        '${widget.bookingsCount} ${RuDates.plural(widget.bookingsCount, 'запись', 'записи', 'записей')}',
-      if (widget.isDayOff) 'выходной',
+        '$bookingsCount ${RuDates.plural(bookingsCount, 'запись', 'записи', 'записей')}',
+      if (isDayOff) 'выходной',
     ];
 
     return Semantics(
       button: true,
-      selected: widget.selected,
+      selected: selected,
       label: semanticParts.join(', '),
-      onTap: widget.onTap,
+      onTap: onTap,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: widget.onTap,
-        child: SizedBox(
-          height: 44,
-          child: Center(
-            child: AnimatedScale(
-              scale: _pressed && !reducedMotion ? 0.9 : 1.0,
-              duration: reducedMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 110),
-              curve: Curves.easeOutCubic,
-              child: AnimatedContainer(
-                duration: reducedMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: bg,
-                  shape: BoxShape.circle,
-                  border: border,
-                ),
+      child: SizedBox(
+        height: 44,
+        child: Center(
+          child: SizedBox.square(
+            dimension: 42,
+            child: Material(
+              color: bg,
+              shape: CircleBorder(side: side),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                customBorder: const CircleBorder(),
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
                     Text(
-                      '${widget.date.day}',
+                      '${date.day}',
                       style:
-                          (widget.selected || widget.isToday
+                          (selected || isToday
                                   ? SabtText.calloutStrong
                                   : SabtText.callout)
                               .copyWith(
@@ -631,13 +738,12 @@ class _CalendarDayCellState extends State<_CalendarDayCell> {
                     if (hasBookings)
                       Positioned(
                         bottom: 4,
-                        child: Container(
-                          width: 4,
-                          height: 4,
+                        child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: dotColor,
                             shape: BoxShape.circle,
                           ),
+                          child: const SizedBox.square(dimension: 4),
                         ),
                       ),
                   ],

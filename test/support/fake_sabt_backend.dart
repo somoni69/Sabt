@@ -16,6 +16,7 @@ class FakeSabtBackend implements HttpClientAdapter {
     List<Map<String, dynamic>>? services,
     Map<String, List<Map<String, dynamic>>>? appointmentsByDay,
     List<Map<String, dynamic>>? weeklyChart,
+    List<Map<String, dynamic>>? monthlyChart,
   }) : schedule =
            schedule ??
            {
@@ -143,6 +144,22 @@ class FakeSabtBackend implements HttpClientAdapter {
              {'date': '2026-12-06', 'revenue': 0, 'records': 0, 'off': true},
              {'date': '2026-12-07', 'revenue': 0, 'records': 0, 'future': true},
            ],
+       monthlyChart =
+           monthlyChart ??
+           [
+             {'date': '2026-12-01', 'revenue': 320, 'records': 4},
+             {'date': '2026-12-02', 'revenue': 410, 'records': 5},
+             {'date': '2026-12-03', 'revenue': 250, 'records': 3},
+             {'date': '2026-12-04', 'revenue': 180, 'records': 2},
+             {'date': '2026-12-05', 'revenue': 210, 'records': 3},
+             {'date': '2026-12-06', 'revenue': 0, 'records': 0, 'off': true},
+             {'date': '2026-12-07', 'revenue': 260, 'records': 3},
+             {'date': '2026-12-08', 'revenue': 190, 'records': 2},
+             {'date': '2026-12-09', 'revenue': 300, 'records': 4},
+             {'date': '2026-12-10', 'revenue': 150, 'records': 2},
+             {'date': '2026-12-11', 'revenue': 120, 'records': 1},
+             {'date': '2026-12-12', 'revenue': 90, 'records': 1},
+           ],
        notifications = [
          {
            'id': 'notif-1',
@@ -184,9 +201,11 @@ class FakeSabtBackend implements HttpClientAdapter {
   final List<Map<String, dynamic>> services;
   final Map<String, List<Map<String, dynamic>>> appointmentsByDay;
   final List<Map<String, dynamic>> weeklyChart;
+  final List<Map<String, dynamic>> monthlyChart;
   final List<Map<String, dynamic>> notifications;
 
   final List<String> calls = <String>[];
+  final List<String> analyticsPeriodsRequested = <String>[];
   int _idSeq = 100;
 
   Dio createDio() =>
@@ -333,14 +352,17 @@ class FakeSabtBackend implements HttpClientAdapter {
 
     // --- Analytics ---
     if (path == '/mobile/v2/analytics' && method == 'GET') {
-      final total = weeklyChart.fold<int>(
+      final period = options.queryParameters['period']?.toString() ?? 'week';
+      analyticsPeriodsRequested.add(period);
+      final chart = period == 'month' ? monthlyChart : weeklyChart;
+      final total = chart.fold<int>(
         0,
         (sum, p) => sum + ((p['revenue'] as num?)?.toInt() ?? 0),
       );
       return _json({
         'data': {
           'revenue': {'value': total},
-          'chart': weeklyChart,
+          'chart': chart,
         },
       });
     }
