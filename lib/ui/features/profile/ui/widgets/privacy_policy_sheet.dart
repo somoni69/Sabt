@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sabt/ui/kit/kit.dart';
 
 /// Официальный URL политики конфиденциальности Sabt (Guideline 5.1.1(i)).
-const String sabtPrivacyPolicyUrl = 'https://sabt.tj/privacy';
+const String sabtPrivacyPolicyUrl = 'https://business.sabt.tj/privacy-policy/';
 
 /// Шторка с кратким описанием обработки данных и ссылкой на полную политику Sabt.
 Future<void> showPrivacyPolicySheet(BuildContext context) {
