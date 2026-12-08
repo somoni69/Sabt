@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Семантическая палитра для фирменного squircle-бейджа иконок [SabtIconBadge].
-enum SabtIconTone { violet, indigo, emerald, amber, crimson, slate }
+enum SabtIconTone { violet, indigo, sky, emerald, amber, crimson, slate }
 
 /// Выразительный тактильный squircle-бейдж с контрастной белой иконкой внутри.
 /// Заменяет блёклые пастельные квадраты и даёт чёткую визуальную иерархию в стиле iOS.
@@ -30,6 +30,11 @@ class SabtIconBadge extends StatelessWidget {
           const Color(0xFF5165F2),
           const Color(0xFF3A4BD4),
           const Color(0xFF4355E8),
+        ),
+        SabtIconTone.sky => (
+          const Color(0xFF26A6F5),
+          const Color(0xFF0E7FD3),
+          const Color(0xFF1890E4),
         ),
         SabtIconTone.emerald => (
           const Color(0xFF28B463),

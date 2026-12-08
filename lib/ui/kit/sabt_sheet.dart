@@ -3,6 +3,7 @@ import 'package:sabt/app/theme/app_icons.dart';
 import 'package:sabt/app/theme/sabt_dimens.dart';
 import 'package:sabt/app/theme/sabt_typography.dart';
 import 'package:sabt/app/theme/theme_context.dart';
+import 'package:sabt/core/l10n/locale_controller.dart';
 import 'package:sabt/ui/kit/sabt_button.dart';
 
 /// Открывает фирменную шторку Sabt (радиус 24, ручка 36×5, затемнение `scrim`).
@@ -46,6 +47,7 @@ class SabtSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.88;
@@ -53,7 +55,7 @@ class SabtSheet extends StatelessWidget {
     final closeButton = circularCloseButton
         ? Semantics(
             button: true,
-            label: 'Закрыть',
+            label: l10n.close,
             onTap: () => Navigator.of(context).maybePop(),
             excludeSemantics: true,
             child: SizedBox.square(
@@ -78,7 +80,7 @@ class SabtSheet extends StatelessWidget {
             ),
           )
         : SabtIconButton(
-            tooltip: 'Закрыть',
+            tooltip: l10n.close,
             onPressed: () => Navigator.of(context).maybePop(),
             child: const CloseGlyph(size: 18),
           );

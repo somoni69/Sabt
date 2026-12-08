@@ -18,6 +18,7 @@ class FreeSlotCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
 
     void handleTap() {
       HapticFeedback.selectionClick();
@@ -26,7 +27,7 @@ class FreeSlotCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: '$time, $subtitle, записать',
+      label: l10n.freeSlotSemantics(time, subtitle),
       onTap: handleTap,
       excludeSemantics: true,
       child: SabtDashedBox(
@@ -64,7 +65,7 @@ class FreeSlotCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '+ Записать',
+                    l10n.slotBookCta,
                     style: SabtText.captionStrong.copyWith(
                       color: c.primaryText,
                     ),

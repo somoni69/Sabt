@@ -63,34 +63,37 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
   Future<void> _confirmReset() async {
     final confirmed = await showSabtSheet<bool>(
       context,
-      builder: (sheetCtx) => SabtSheet(
-        title: 'Сбросить расписание?',
-        footer: Row(
-          children: [
-            Expanded(
-              child: SabtButton(
-                label: 'Отмена',
-                variant: SabtButtonVariant.secondary,
-                onPressed: () => Navigator.of(sheetCtx).pop(false),
+      builder: (sheetCtx) {
+        final l10n = sheetCtx.l10n;
+        return SabtSheet(
+          title: l10n.resetScheduleTitle,
+          footer: Row(
+            children: [
+              Expanded(
+                child: SabtButton(
+                  label: l10n.cancel,
+                  variant: SabtButtonVariant.secondary,
+                  onPressed: () => Navigator.of(sheetCtx).pop(false),
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: SabtButton(
-                label: 'Сбросить',
-                variant: SabtButtonVariant.danger,
-                onPressed: () => Navigator.of(sheetCtx).pop(true),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SabtButton(
+                  label: l10n.resetScheduleButton,
+                  variant: SabtButtonVariant.danger,
+                  onPressed: () => Navigator.of(sheetCtx).pop(true),
+                ),
               ),
-            ),
-          ],
-        ),
-        child: Text(
-          'Все рабочие дни будут временно сняты, чтобы вы могли собрать график заново.',
-          style: SabtText.footnote.copyWith(
-            color: sheetCtx.colors.textSecondary,
+            ],
           ),
-        ),
-      ),
+          child: Text(
+            l10n.resetScheduleBody,
+            style: SabtText.footnote.copyWith(
+              color: sheetCtx.colors.textSecondary,
+            ),
+          ),
+        );
+      },
     );
     if (confirmed == true && mounted && _editor != null) {
       setState(() {
@@ -112,7 +115,7 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
     try {
       await widget.viewModel.saveWorkSchedule(current.toWorkDays());
       if (!mounted) return;
-      SabtToast.show(context, 'График сохранён');
+      SabtToast.show(context, context.l10n.scheduleSavedToast);
       Navigator.of(context).pop();
     } on ApiError catch (err) {
       if (!mounted) return;
@@ -126,6 +129,8 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
+    final l10n = context.l10n;
 
     return ListenableBuilder(
       listenable: widget.viewModel,
@@ -147,14 +152,14 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
               padding: const EdgeInsets.only(left: SabtSpace.m),
               child: Center(
                 child: SabtIconButton(
-                  tooltip: 'Назад',
+                  tooltip: l10n.back,
                   icon: AppIcons.chevronLeft,
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
               ),
             ),
             title: Text(
-              'График работы',
+              l10n.workScheduleTitle,
               style: SabtText.sheetTitle.copyWith(color: c.textPrimary),
             ),
             actions: [
@@ -163,7 +168,7 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
                   padding: const EdgeInsets.only(right: SabtSpace.m),
                   child: Center(
                     child: SabtIconButton(
-                      tooltip: 'Сбросить расписание',
+                      tooltip: l10n.resetScheduleTooltip,
                       icon: AppIcons.refreshCircle,
                       onPressed: _saving ? null : _confirmReset,
                     ),
@@ -171,9 +176,9 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
                 ),
             ],
           ),
-          body: _buildContent(c, vm, schedule, editor),
+          body: _buildContent(c, lang, l10n, vm, schedule, editor),
           bottomNavigationBar: showSaveBar
-              ? _buildSaveFooter(c, hasDays: editor.hasWorkingDays)
+              ? _buildSaveFooter(c, l10n, hasDays: editor.hasWorkingDays)
               : null,
         );
       },
@@ -182,6 +187,8 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
 
   Widget _buildContent(
     SabtColors c,
+    AppLanguage lang,
+    AppStrings l10n,
     StudioViewModel vm,
     List<WorkDay> schedule,
     WeekScheduleEditorState? editor,
@@ -208,9 +215,9 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
         ),
         children: [
           _ScheduleStateCard(
-            title: 'Не удалось загрузить график',
+            title: l10n.scheduleNotLoadedTitle,
             subtitle: vm.scheduleError!,
-            actionLabel: 'Повторить',
+            actionLabel: l10n.retry,
             onAction: _reload,
           ),
         ],
@@ -225,19 +232,22 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
           SabtSpace.screen,
           SabtSpace.xxl,
         ),
-        children: const [
+        children: [
           _ScheduleStateCard(
-            title: 'График не задан',
-            subtitle: 'В системе пока не настроены рабочие дни.',
+            title: l10n.scheduleEmptyTitle,
+            subtitle: l10n.scheduleEmptySubtitle,
           ),
         ],
       );
     }
 
+    final summary = editor.summaryLabelFor(lang);
+    final dayNames = RuDates.weekdaysFullFor(lang);
+
     if (!vm.canEditSchedule) {
       return _ReadOnlyScheduleBody(
         schedule: schedule,
-        summary: editor.summaryLabel,
+        summary: summary,
         onRefresh: _reload,
       );
     }
@@ -256,11 +266,11 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ScheduleSummaryBanner(summary: editor.summaryLabel),
+            _ScheduleSummaryBanner(summary: summary),
             const SizedBox(height: SabtSpace.l),
             _SchedulePresetGroup(
               selectedPreset: editor.preset,
-              customHours: editor.customHoursLabel,
+              customHours: editor.customHoursLabelFor(lang),
               onSelectPreset: (p) {
                 HapticFeedback.selectionClick();
                 setState(() {
@@ -322,7 +332,7 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
                 if (editor.week[WorkDay.apiKeys[i]] case final day?) ...[
                   const SizedBox(height: SabtSpace.l),
                   Text(
-                    WorkDay.dayNames[i].toUpperCase(),
+                    dayNames[i].toUpperCase(),
                     style: SabtText.captionStrong.copyWith(
                       color: c.textTertiary,
                       letterSpacing: 0.48,
@@ -331,7 +341,7 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
                   const SizedBox(height: SabtSpace.s),
                   _DayHoursGroup(
                     day: day,
-                    semanticsPrefix: WorkDay.dayNames[i],
+                    semanticsPrefix: dayNames[i],
                     onChanged: (next) => setState(() {
                       _error = null;
                       _editor = editor.updateDay(WorkDay.apiKeys[i], next);
@@ -345,7 +355,11 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
     );
   }
 
-  Widget _buildSaveFooter(SabtColors c, {required bool hasDays}) {
+  Widget _buildSaveFooter(
+    SabtColors c,
+    AppStrings l10n, {
+    required bool hasDays,
+  }) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
 
     return Container(
@@ -367,7 +381,7 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
             Semantics(
               liveRegion: true,
               child: Text(
-                'Включите хотя бы один рабочий день',
+                l10n.enableAtLeastOneDay,
                 textAlign: TextAlign.center,
                 style: SabtText.footnoteMedium.copyWith(color: c.danger),
               ),
@@ -382,7 +396,7 @@ class _WorkScheduleScreenState extends State<WorkScheduleScreen> {
             const SizedBox(height: SabtSpace.s),
           ],
           SabtButton(
-            label: 'Сохранить',
+            label: l10n.save,
             expand: true,
             loading: _saving,
             onPressed: hasDays && !_saving ? _save : null,
@@ -432,7 +446,7 @@ class _ScheduleSummaryBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'По этому графику клиенты видят свободные окна',
+                  context.l10n.scheduleClientHint,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: SabtText.caption.copyWith(color: c.textTertiary),
@@ -462,17 +476,19 @@ class _SchedulePresetGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.lang;
+    final l10n = context.l10n;
     return _GroupedContainer(
       children: [
         for (final preset in SchedulePreset.values)
           _PresetOptionRow(
-            title: preset.title,
+            title: preset.titleFor(lang),
             hours: preset.hours,
             selected: selectedPreset == preset,
             onTap: () => onSelectPreset(preset),
           ),
         _PresetOptionRow(
-          title: 'Свой график',
+          title: l10n.customScheduleOption,
           hours: selectedPreset == null ? customHours : null,
           selected: selectedPreset == null,
           onTap: onSelectCustom,
@@ -585,8 +601,12 @@ class _ScheduleDaysStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
+    final l10n = context.l10n;
     const count = 7;
     final daysOff = count - selectedDays.length;
+    final shortDays = RuDates.weekdaysShortFor(lang);
+    final fullDays = RuDates.weekdaysFullFor(lang);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -595,7 +615,7 @@ class _ScheduleDaysStrip extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'РАБОЧИЕ ДНИ',
+                l10n.workingDaysHeader,
                 style: SabtText.captionStrong.copyWith(
                   color: c.textTertiary,
                   letterSpacing: 0.48,
@@ -604,10 +624,7 @@ class _ScheduleDaysStrip extends StatelessWidget {
             ),
             if (selectedDays.isNotEmpty)
               Text(
-                daysOff == 0
-                    ? 'Без выходных'
-                    : '$daysOff '
-                          '${RuDates.plural(daysOff, 'выходной', 'выходных', 'выходных')}',
+                daysOff == 0 ? l10n.noDaysOff : l10n.daysOffCount(daysOff),
                 style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
               ),
           ],
@@ -624,8 +641,8 @@ class _ScheduleDaysStrip extends StatelessWidget {
                   if (d > 0) SizedBox(width: gap),
                   Expanded(
                     child: _DayToggleTile(
-                      label: RuDates.weekdaysShort[d],
-                      fullName: WorkDay.dayNames[d],
+                      label: shortDays[d],
+                      fullName: fullDays[d],
                       selected: selectedDays.contains(d),
                       onTap: () => onToggleDay(d),
                     ),
@@ -722,6 +739,7 @@ class _DayHoursGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     const step = DaySchedule.step;
     final start = day.startMinutes;
     final end = day.endMinutes;
@@ -729,7 +747,7 @@ class _DayHoursGroup extends StatelessWidget {
     return _GroupedContainer(
       children: [
         _ScheduleTimeRow(
-          title: 'Начало',
+          title: l10n.shiftStartLabel,
           minute: start,
           semanticsPrefix: semanticsPrefix,
           onMinus: start > 0 ? () => onChanged(day.shiftStart(-step)) : null,
@@ -738,13 +756,13 @@ class _DayHoursGroup extends StatelessWidget {
               : null,
           onPickExact: () => _pickExactTime(
             context,
-            title: 'Начало работы',
+            title: l10n.workStartPickerTitle,
             initialMinutes: start,
             onPicked: (m) => onChanged(day.withStartMinutes(m)),
           ),
         ),
         _ScheduleTimeRow(
-          title: 'Конец',
+          title: l10n.shiftEndLabel,
           minute: end,
           semanticsPrefix: semanticsPrefix,
           onMinus: end > step ? () => onChanged(day.shiftEnd(-step)) : null,
@@ -753,7 +771,7 @@ class _DayHoursGroup extends StatelessWidget {
               : null,
           onPickExact: () => _pickExactTime(
             context,
-            title: 'Окончание работы',
+            title: l10n.workEndPickerTitle,
             initialMinutes: end,
             onPicked: (m) => onChanged(day.withEndMinutes(m)),
           ),
@@ -762,15 +780,12 @@ class _DayHoursGroup extends StatelessWidget {
           label: day.breakLabel,
           enabled: day.hasBreak,
           semanticLabel: semanticsPrefix == null
-              ? 'Перерыв'
-              : 'Перерыв, $semanticsPrefix',
+              ? l10n.breakLabel
+              : '${l10n.breakLabel}, $semanticsPrefix',
           onToggle: () {
             final next = day.toggleBreak();
             if (next == null) {
-              SabtToast.show(
-                context,
-                'Рабочий день слишком короткий для перерыва',
-              );
+              SabtToast.show(context, l10n.shiftTooShortForBreak);
               return;
             }
             onChanged(next);
@@ -780,7 +795,7 @@ class _DayHoursGroup extends StatelessWidget {
           Container(
             color: c.surface,
             child: _ScheduleTimeRow(
-              title: 'Начало перерыва',
+              title: l10n.breakStartLabel,
               minute: day.breakStartMinutes!,
               subtle: true,
               semanticsPrefix: semanticsPrefix,
@@ -792,7 +807,7 @@ class _DayHoursGroup extends StatelessWidget {
                   : null,
               onPickExact: () => _pickExactTime(
                 context,
-                title: 'Начало перерыва',
+                title: l10n.breakStartLabel,
                 initialMinutes: day.breakStartMinutes!,
                 onPicked: (m) => onChanged(day.withBreakStartMinutes(m)),
               ),
@@ -801,7 +816,7 @@ class _DayHoursGroup extends StatelessWidget {
           Container(
             color: c.surface,
             child: _ScheduleTimeRow(
-              title: 'Конец перерыва',
+              title: l10n.breakEndLabel,
               minute: day.breakEndMinutes!,
               subtle: true,
               semanticsPrefix: semanticsPrefix,
@@ -813,7 +828,7 @@ class _DayHoursGroup extends StatelessWidget {
                   : null,
               onPickExact: () => _pickExactTime(
                 context,
-                title: 'Конец перерыва',
+                title: l10n.breakEndLabel,
                 initialMinutes: day.breakEndMinutes!,
                 onPicked: (m) => onChanged(day.withBreakEndMinutes(m)),
               ),
@@ -848,6 +863,7 @@ class _ScheduleTimeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final time = TimeRangeMinutes.formatMinutes(minute);
     final labelBase = semanticsPrefix == null
         ? title
@@ -882,7 +898,11 @@ class _ScheduleTimeRow extends StatelessWidget {
                 ),
               ),
             ),
-            stepButton(AppIcons.minus, '$labelBase раньше', onMinus),
+            stepButton(
+              AppIcons.minus,
+              l10n.timeEarlierTooltip(labelBase),
+              onMinus,
+            ),
             Semantics(
               button: true,
               label: '$labelBase $time',
@@ -917,7 +937,7 @@ class _ScheduleTimeRow extends StatelessWidget {
                 ),
               ),
             ),
-            stepButton(AppIcons.plus, '$labelBase позже', onPlus),
+            stepButton(AppIcons.plus, l10n.timeLaterTooltip(labelBase), onPlus),
           ],
         ),
       ),
@@ -958,7 +978,7 @@ class _BreakToggleRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Перерыв',
+                      context.l10n.breakLabel,
                       style: SabtText.bodyMedium.copyWith(color: c.textPrimary),
                     ),
                     const SizedBox(height: 2),
@@ -995,6 +1015,7 @@ class _PerDayToggleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
 
     return _GroupedContainer(
       children: [
@@ -1011,14 +1032,14 @@ class _PerDayToggleCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Разные часы по дням',
+                          l10n.differentHoursPerDay,
                           style: SabtText.bodyMedium.copyWith(
                             color: c.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Настроить каждый день отдельно',
+                          l10n.configureEachDaySeparately,
                           style: SabtText.caption.copyWith(
                             color: c.textTertiary,
                           ),
@@ -1029,7 +1050,7 @@ class _PerDayToggleCard extends StatelessWidget {
                   const SizedBox(width: 10),
                   SabtSwitch(
                     value: enabled,
-                    semanticLabel: 'Разные часы по дням',
+                    semanticLabel: l10n.differentHoursPerDay,
                     onChanged: (_) => onToggle(),
                   ),
                 ],
@@ -1091,6 +1112,8 @@ class _ReadOnlyScheduleBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
+    final l10n = context.l10n;
 
     return RefreshIndicator(
       color: c.primary,
@@ -1127,7 +1150,7 @@ class _ReadOnlyScheduleBody extends StatelessWidget {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          day.shortName,
+                          day.shortNameFor(lang),
                           style: SabtText.footnoteStrong.copyWith(
                             color: day.isOpen
                                 ? c.onPrimaryTint
@@ -1138,14 +1161,14 @@ class _ReadOnlyScheduleBody extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          day.dayName,
+                          day.dayNameFor(lang),
                           style: SabtText.bodyMedium.copyWith(
                             color: day.isOpen ? c.textPrimary : c.textTertiary,
                           ),
                         ),
                       ),
                       Text(
-                        _formatReadOnlyHours(day),
+                        _formatReadOnlyHours(day, lang, l10n),
                         style: SabtText.footnoteMedium.copyWith(
                           color: day.isOpen ? c.textSecondary : c.textTertiary,
                           fontFeatures: SabtText.tabular,
@@ -1161,12 +1184,12 @@ class _ReadOnlyScheduleBody extends StatelessWidget {
     );
   }
 
-  String _formatReadOnlyHours(WorkDay day) {
-    if (!day.isOpen) return 'Выходной';
+  String _formatReadOnlyHours(WorkDay day, AppLanguage lang, AppStrings l10n) {
+    if (!day.isOpen) return l10n.dayOffTitle;
     final parsed = DaySchedule.fromIntervals(day.intervals);
-    if (parsed == null) return day.hoursLabel;
+    if (parsed == null) return day.hoursLabelFor(lang);
     if (parsed.hasBreak) {
-      return '${parsed.hours} · перерыв ${parsed.breakLabel}';
+      return l10n.readOnlyWithBreak(parsed.hours, parsed.breakLabel);
     }
     return parsed.hours;
   }
@@ -1191,7 +1214,7 @@ Future<int?> _showTimeWheelSheet(
       showDividers: false,
       circularCloseButton: true,
       footer: SabtButton(
-        label: 'Выбрать',
+        label: sheetCtx.l10n.select,
         expand: true,
         onPressed: () => Navigator.of(sheetCtx).pop(selectedMinutes),
       ),

@@ -17,27 +17,42 @@ import 'package:sabt/ui/kit/kit.dart';
 
 /// Корневой виджет `Sabt` с авторизацией Sabt API и светлой темой.
 class SabtApp extends StatefulWidget {
-  const SabtApp({super.key, this.viewModel, this.authController});
+  const SabtApp({
+    super.key,
+    this.viewModel,
+    this.authController,
+    this.localeController,
+  });
 
   final StudioViewModel? viewModel;
   final AuthController? authController;
+  final LocaleController? localeController;
 
   @override
   State<SabtApp> createState() => _SabtAppState();
 }
 
 class _SabtAppState extends State<SabtApp> {
+  static const _authCurve = Cubic(0.23, 1, 0.32, 1);
+
   late final StudioViewModel _viewModel;
   late final AuthController _authController;
+  late final LocaleController _localeController;
   late final bool _ownsViewModel;
   late final bool _ownsAuthController;
+  late final bool _ownsLocaleController;
+  late AuthStatus _lastAuthStatus;
+  bool _animateLoginFromLaunch = false;
 
   @override
   void initState() {
     super.initState();
     _ownsViewModel = widget.viewModel == null;
     _ownsAuthController = widget.authController == null;
+    _ownsLocaleController = widget.localeController == null;
     _authController = widget.authController ?? AuthController();
+    _localeController = widget.localeController ?? LocaleController();
+    _lastAuthStatus = _authController.status;
     _viewModel =
         widget.viewModel ??
         StudioViewModel(
@@ -47,12 +62,22 @@ class _SabtAppState extends State<SabtApp> {
     _authController.addListener(_onAuthChanged);
     _viewModel.bindUser(_authController.user);
 
+    if (_ownsLocaleController) {
+      unawaited(_localeController.load());
+    }
     if (_authController.status == AuthStatus.initializing) {
       unawaited(_authController.initialize());
     }
   }
 
   void _onAuthChanged() {
+    final next = _authController.status;
+    if (next != _lastAuthStatus) {
+      _animateLoginFromLaunch =
+          _lastAuthStatus == AuthStatus.initializing &&
+          next == AuthStatus.unauthenticated;
+      _lastAuthStatus = next;
+    }
     _viewModel.bindUser(_authController.user);
   }
 
@@ -61,64 +86,152 @@ class _SabtAppState extends State<SabtApp> {
     _authController.removeListener(_onAuthChanged);
     if (_ownsViewModel) _viewModel.dispose();
     if (_ownsAuthController) _authController.dispose();
+    if (_ownsLocaleController) _localeController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Sabt',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      themeMode: ThemeMode.light,
-      locale: const Locale('ru'),
-      supportedLocales: const [Locale('ru')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      home: ListenableBuilder(
-        listenable: _authController,
-        builder: (context, _) {
-          return switch (_authController.status) {
-            AuthStatus.initializing => const _BootstrapScreen(),
-            AuthStatus.unauthenticated => LoginScreen(
-              authController: _authController,
-            ),
-            AuthStatus.authenticated => _AppShell(
-              viewModel: _viewModel,
-              authController: _authController,
-            ),
-          };
-        },
+    return SabtLocaleScope(
+      controller: _localeController,
+      child: ListenableBuilder(
+        listenable: _localeController,
+        builder: (context, _) => MaterialApp(
+          title: 'Sabt',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          themeMode: ThemeMode.light,
+          locale: _localeController.locale,
+          supportedLocales: const [Locale('ru'), Locale('tg')],
+          localizationsDelegates: const [
+            TajikMaterialLocalizationsDelegate(),
+            TajikCupertinoLocalizationsDelegate(),
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: ListenableBuilder(
+            listenable: _authController,
+            builder: (context, _) {
+              final reducedMotion = MediaQuery.disableAnimationsOf(context);
+              final status = _authController.status;
+              final duration = reducedMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 260);
+
+              final Widget child = switch (status) {
+                AuthStatus.initializing => const _BootstrapScreen(
+                  key: ValueKey('auth-bootstrap'),
+                ),
+                AuthStatus.unauthenticated => LoginScreen(
+                  key: const ValueKey('auth-login'),
+                  authController: _authController,
+                  animateFromLaunch: _animateLoginFromLaunch,
+                ),
+                AuthStatus.authenticated => _AppShell(
+                  key: const ValueKey('auth-shell'),
+                  viewModel: _viewModel,
+                  authController: _authController,
+                ),
+              };
+
+              return AnimatedSwitcher(
+                duration: duration,
+                reverseDuration: duration,
+                switchInCurve: _authCurve,
+                switchOutCurve: Curves.easeOut,
+                transitionBuilder: (widget, animation) {
+                  if (duration == Duration.zero) return widget;
+                  final isIncoming = widget.key == child.key;
+                  if (!isIncoming) {
+                    return FadeTransition(opacity: animation, child: widget);
+                  }
+                  return FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(
+                      scale: Tween<double>(
+                        begin: 0.98,
+                        end: 1.0,
+                      ).animate(animation),
+                      child: widget,
+                    ),
+                  );
+                },
+                child: child,
+              );
+            },
+          ),
+        ),
       ),
     );
   }
 }
 
-class _BootstrapScreen extends StatelessWidget {
-  const _BootstrapScreen();
+class _BootstrapScreen extends StatefulWidget {
+  const _BootstrapScreen({super.key});
+
+  @override
+  State<_BootstrapScreen> createState() => _BootstrapScreenState();
+}
+
+class _BootstrapScreenState extends State<_BootstrapScreen> {
+  Timer? _spinnerTimer;
+  bool _showSpinner = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Показываем индикатор только если чтение токена затянулось дольше 400 мс,
+    // чтобы не было короткой вспышки спиннера перед плавным перелётом логотипа.
+    _spinnerTimer = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) setState(() => _showSpinner = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _spinnerTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Scaffold(
-      backgroundColor: c.bg,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SabtLogo(height: 44),
-            const SizedBox(height: 24),
-            SizedBox.square(
-              dimension: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: c.primary,
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: c.bg,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: c.bg,
+        body: Center(
+          child: Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              const SabtLogo(height: 44),
+              Transform.translate(
+                offset: const Offset(0, 52),
+                child: AnimatedOpacity(
+                  opacity: _showSpinner ? 1 : 0,
+                  duration: reducedMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  curve: const Cubic(0.23, 1, 0.32, 1),
+                  child: SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: c.primary,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -126,7 +239,11 @@ class _BootstrapScreen extends StatelessWidget {
 }
 
 class _AppShell extends StatefulWidget {
-  const _AppShell({required this.viewModel, required this.authController});
+  const _AppShell({
+    super.key,
+    required this.viewModel,
+    required this.authController,
+  });
 
   final StudioViewModel viewModel;
   final AuthController authController;
@@ -141,6 +258,7 @@ class _AppShellState extends State<_AppShell> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final statusBarBg = _tabIndex == 0 ? c.bg : c.groupedBg;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -168,7 +286,7 @@ class _AppShellState extends State<_AppShell> {
             currentIndex: _tabIndex,
             onTap: (idx) => setState(() => _tabIndex = idx),
             actionIcon: AppIcons.add,
-            actionLabel: 'Запись',
+            actionLabel: l10n.navNewBooking,
             onActionPressed: () async {
               final created = await showBookingSheet(
                 context,
@@ -182,13 +300,13 @@ class _AppShellState extends State<_AppShell> {
               SabtNavItem(
                 icon: AppIcons.calendar,
                 activeIcon: AppIcons.calendarBold,
-                label: 'Записи',
+                label: l10n.navRecords,
                 badgeCount: widget.viewModel.activeTodayCount,
               ),
-              const SabtNavItem(
+              SabtNavItem(
                 icon: AppIcons.category,
                 activeIcon: AppIcons.categoryBold,
-                label: 'Ещё',
+                label: l10n.navMore,
               ),
             ],
           ),

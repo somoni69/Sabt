@@ -18,7 +18,13 @@ class AppointmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
+    final l10n = context.l10n;
     final palette = appointment.status.palette(c);
+    final statusLabel = appointment.status.labelFor(lang);
+    final clientName = appointment.clientNameFor(lang);
+    final serviceName = appointment.serviceNameFor(lang);
+    final sourceLabel = appointment.sourceFor(lang);
     final radius = BorderRadius.circular(SabtRadius.card);
 
     void handleTap() {
@@ -29,7 +35,7 @@ class AppointmentCard extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${appointment.time}, ${appointment.clientName}, ${appointment.serviceName}, ${appointment.status.label}, ${formatTjs(appointment.priceTjs)}',
+          '${appointment.time}, $clientName, $serviceName, $statusLabel, ${formatTjs(appointment.priceTjs)}',
       onTap: handleTap,
       excludeSemantics: true,
       child: Container(
@@ -74,7 +80,7 @@ class AppointmentCard extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${appointment.durationMinutes} мин',
+                                '${appointment.durationMinutes} ${l10n.minUnit}',
                                 style: SabtText.caption.copyWith(
                                   color: c.textTertiary,
                                   fontFeatures: SabtText.tabular,
@@ -93,7 +99,7 @@ class AppointmentCard extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    appointment.clientName,
+                                    clientName,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: SabtText.bodyStrong.copyWith(
@@ -113,7 +119,7 @@ class AppointmentCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              appointment.serviceName,
+                              serviceName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: SabtText.footnote.copyWith(
@@ -126,13 +132,13 @@ class AppointmentCard extends StatelessWidget {
                               children: [
                                 Flexible(
                                   child: _StatusBadge(
-                                    label: appointment.status.label,
+                                    label: statusLabel,
                                     palette: palette,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  appointment.source,
+                                  sourceLabel,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: SabtText.microMedium.copyWith(

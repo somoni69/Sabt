@@ -51,7 +51,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           listenable: widget.viewModel,
           builder: (context, _) {
             final vm = widget.viewModel;
+            final lang = context.lang;
             final day = vm.selectedDay;
+            final dayLabel = day.labelFor(lang);
             final filteredAppts = vm.filteredAppointments;
             final freeSlots = vm.selectedDayFreeSlots;
             final filter = vm.statusFilter;
@@ -62,7 +64,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _ScheduleHeader(
-                  dayLabel: day.label,
+                  dayLabel: dayLabel,
                   studioName: vm.profile.name,
                   calendarOpen: _calendarOpen,
                   unreadNotifications: vm.unreadNotificationsCount,
@@ -134,7 +136,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             itemBuilder: (context, index) {
                               final item = ScheduleFilter.values[index];
                               return SabtChip(
-                                label: item.label,
+                                label: item.labelFor(lang),
                                 count: vm.countForFilter(item),
                                 selected: filter == item,
                                 onTap: () => vm.selectFilter(item),
@@ -148,7 +150,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             horizontal: SabtSpace.screen,
                           ),
                           child: _TimelineSection(
-                            dayLabel: day.label,
+                            dayLabel: dayLabel,
                             isLoading: vm.isLoadingDay,
                             errorMessage: vm.dayError,
                             filter: filter,
@@ -217,7 +219,7 @@ class _ScheduleHeader extends StatelessWidget {
           Expanded(
             child: Semantics(
               button: true,
-              label: 'Открыть календарь. $dayLabel',
+              label: context.l10n.openCalendarSemantics(dayLabel),
               onTap: onPickDate,
               excludeSemantics: true,
               child: Material(
@@ -310,12 +312,13 @@ class _NotificationBellButton extends StatelessWidget {
       onPressed();
     }
 
+    final l10n = context.l10n;
     return Tooltip(
-      message: 'Уведомления',
+      message: l10n.notificationsTitle,
       excludeFromSemantics: true,
       child: Semantics(
         button: true,
-        label: 'Уведомления',
+        label: l10n.notificationsTitle,
         value: hasUnread ? '$unreadCount' : null,
         onTap: handleTap,
         excludeSemantics: true,
@@ -406,6 +409,7 @@ class _TimelineSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final hasContent = filter == ScheduleFilter.free
         ? freeSlots.isNotEmpty
         : appointments.isNotEmpty;
@@ -416,9 +420,9 @@ class _TimelineSection extends StatelessWidget {
 
     if (errorMessage != null && !hasContent) {
       return _EmptyCard(
-        title: 'Не удалось загрузить расписание',
+        title: l10n.scheduleLoadFailed,
         subtitle: errorMessage!,
-        actionLabel: 'Повторить',
+        actionLabel: l10n.retry,
         onAction: onRetry,
       );
     }
@@ -426,21 +430,21 @@ class _TimelineSection extends StatelessWidget {
     if (filter == ScheduleFilter.free) {
       if (freeSlots.isEmpty) {
         return _EmptyCard(
-          title: 'Свободных окон нет',
-          subtitle: 'На $dayLabel нет доступных окон по текущему графику.',
+          title: l10n.noFreeSlotsTitle,
+          subtitle: l10n.noFreeSlotsSubtitle(dayLabel),
         );
       }
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SectionLabel('Свободные окна · ${freeSlots.length}'),
+          _SectionLabel(l10n.freeSlotsHeader(freeSlots.length)),
           const SizedBox(height: 8),
           for (var i = 0; i < freeSlots.length; i++) ...[
             if (i > 0) const SizedBox(height: 10),
             FreeSlotCard(
               time: freeSlots[i],
-              subtitle: 'Свободно',
+              subtitle: l10n.slotFree,
               onTap: () => onFreeSlotTap(freeSlots[i]),
             ),
           ],
@@ -450,9 +454,9 @@ class _TimelineSection extends StatelessWidget {
 
     if (appointments.isEmpty) {
       return _EmptyCard(
-        title: 'Записей нет',
-        subtitle: 'Нажмите «+ Запись» или выберите свободное окно.',
-        actionLabel: '+ Новая запись',
+        title: l10n.noAppointmentsTitle,
+        subtitle: l10n.noAppointmentsSubtitle,
+        actionLabel: l10n.newAppointmentCta,
         onAction: onNewBooking,
       );
     }
@@ -473,13 +477,13 @@ class _TimelineSection extends StatelessWidget {
         ],
         if (previewSlots.isNotEmpty) ...[
           const SizedBox(height: 18),
-          const _SectionLabel('Ближайшие свободные окна'),
+          _SectionLabel(l10n.nearestFreeSlots),
           const SizedBox(height: 10),
           for (var i = 0; i < previewSlots.length; i++) ...[
             if (i > 0) const SizedBox(height: 10),
             FreeSlotCard(
               time: previewSlots[i],
-              subtitle: 'Свободно',
+              subtitle: l10n.slotFree,
               onTap: () => onFreeSlotTap(previewSlots[i]),
             ),
           ],

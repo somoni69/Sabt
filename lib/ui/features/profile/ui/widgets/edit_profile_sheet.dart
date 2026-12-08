@@ -74,7 +74,7 @@ class _EditProfileSheetBodyState extends State<_EditProfileSheetBody> {
     FocusScope.of(context).unfocus();
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      setState(() => _nameError = 'Введите имя');
+      setState(() => _nameError = context.l10n.errEnterShortName);
       return;
     }
 
@@ -93,7 +93,10 @@ class _EditProfileSheetBodyState extends State<_EditProfileSheetBody> {
       if (!mounted) return;
       Navigator.of(context).pop();
       if (widget.parentContext.mounted) {
-        SabtToast.show(widget.parentContext, 'Профиль обновлён');
+        SabtToast.show(
+          widget.parentContext,
+          widget.parentContext.l10n.profileUpdatedToast,
+        );
       }
     } on ApiError catch (err) {
       if (!mounted) return;
@@ -109,11 +112,12 @@ class _EditProfileSheetBodyState extends State<_EditProfileSheetBody> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
 
     return SabtSheet(
-      title: 'Изменить профиль',
+      title: l10n.editProfileButton,
       footer: SabtButton(
-        label: 'Сохранить изменения',
+        label: l10n.saveChangesButton,
         expand: true,
         loading: _saving,
         onPressed: _submit,
@@ -122,7 +126,7 @@ class _EditProfileSheetBodyState extends State<_EditProfileSheetBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Имя',
+            l10n.nameLabel,
             style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: 6),
@@ -135,7 +139,7 @@ class _EditProfileSheetBodyState extends State<_EditProfileSheetBody> {
             },
             style: SabtText.input.copyWith(color: c.textPrimary),
             decoration: InputDecoration(
-              hintText: 'Введите имя',
+              hintText: l10n.errEnterShortName,
               errorText: _nameError,
             ),
           ),
@@ -143,7 +147,7 @@ class _EditProfileSheetBodyState extends State<_EditProfileSheetBody> {
           SabtPhoneField(controller: _phoneController, readOnly: true),
           const SizedBox(height: SabtSpace.m),
           Text(
-            'Специализация (необязательно)',
+            l10n.specialtyOptionalLabel,
             style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: 6),
@@ -152,13 +156,11 @@ class _EditProfileSheetBodyState extends State<_EditProfileSheetBody> {
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.next,
             style: SabtText.input.copyWith(color: c.textPrimary),
-            decoration: const InputDecoration(
-              hintText: 'Например: Барбер, мастер-универсал',
-            ),
+            decoration: InputDecoration(hintText: l10n.specialtyHint),
           ),
           const SizedBox(height: SabtSpace.m),
           Text(
-            'О себе (необязательно)',
+            l10n.aboutOptionalLabel,
             style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: 6),
@@ -167,9 +169,7 @@ class _EditProfileSheetBodyState extends State<_EditProfileSheetBody> {
             maxLines: 3,
             textCapitalization: TextCapitalization.sentences,
             style: SabtText.input.copyWith(color: c.textPrimary),
-            decoration: const InputDecoration(
-              hintText: 'Короткое описание для клиентов',
-            ),
+            decoration: InputDecoration(hintText: l10n.aboutHint),
           ),
           if (_error != null) ...[
             const SizedBox(height: SabtSpace.m),

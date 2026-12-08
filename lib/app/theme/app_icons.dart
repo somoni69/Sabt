@@ -49,6 +49,7 @@ abstract final class AppIcons {
   static const notification = PhosphorIconsFill.bell;
   static const notificationActive = PhosphorIconsFill.bellRinging;
   static const chart = PhosphorIconsFill.chartBar;
+  static const language = PhosphorIconsFill.translate;
 }
 
 /// Чёткий геометрический крестик закрытия «×» (нативный `PhosphorIconsBold.x`).

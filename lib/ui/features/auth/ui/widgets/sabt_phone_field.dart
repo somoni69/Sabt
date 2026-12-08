@@ -7,7 +7,7 @@ class SabtPhoneField extends StatelessWidget {
   const SabtPhoneField({
     super.key,
     required this.controller,
-    this.label = 'Номер телефона',
+    this.label,
     this.errorText,
     this.readOnly = false,
     this.autofocus = false,
@@ -17,7 +17,7 @@ class SabtPhoneField extends StatelessWidget {
   });
 
   final TextEditingController controller;
-  final String label;
+  final String? label;
   final String? errorText;
   final bool readOnly;
   final bool autofocus;
@@ -28,12 +28,13 @@ class SabtPhoneField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final resolvedLabel = label ?? context.l10n.phoneLabel;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label,
+          resolvedLabel,
           style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
         ),
         const SizedBox(height: 6),

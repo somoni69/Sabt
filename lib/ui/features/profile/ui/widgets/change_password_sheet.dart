@@ -53,10 +53,11 @@ class _ChangePasswordSheetBodyState extends State<_ChangePasswordSheetBody> {
     final pass = _passwordController.text;
     final confirm = _confirmController.text;
 
+    final l10n = context.l10n;
     String? pErr;
     String? cErr;
-    if (pass.length < 8) pErr = 'Минимум 8 символов';
-    if (confirm != pass) cErr = 'Пароли не совпадают';
+    if (pass.length < 8) pErr = l10n.errMin8Chars;
+    if (confirm != pass) cErr = l10n.errPasswordsMismatch;
 
     if (pErr != null || cErr != null) {
       setState(() {
@@ -82,7 +83,10 @@ class _ChangePasswordSheetBodyState extends State<_ChangePasswordSheetBody> {
       if (!mounted) return;
       Navigator.of(context).pop();
       if (widget.parentContext.mounted) {
-        SabtToast.show(widget.parentContext, 'Пароль успешно обновлён');
+        SabtToast.show(
+          widget.parentContext,
+          widget.parentContext.l10n.passwordUpdatedToast,
+        );
       }
     } on ApiError catch (err) {
       if (!mounted) return;
@@ -98,11 +102,12 @@ class _ChangePasswordSheetBodyState extends State<_ChangePasswordSheetBody> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
 
     return SabtSheet(
-      title: 'Поменять пароль',
+      title: l10n.changePasswordButton,
       footer: SabtButton(
-        label: 'Сохранить пароль',
+        label: l10n.savePasswordButton,
         expand: true,
         loading: _saving,
         onPressed: _submit,
@@ -111,7 +116,7 @@ class _ChangePasswordSheetBodyState extends State<_ChangePasswordSheetBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Новый пароль',
+            l10n.newPasswordLabel,
             style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: 6),
@@ -124,10 +129,10 @@ class _ChangePasswordSheetBodyState extends State<_ChangePasswordSheetBody> {
             },
             style: SabtText.input.copyWith(color: c.textPrimary),
             decoration: InputDecoration(
-              hintText: 'Минимум 8 символов',
+              hintText: l10n.errMin8Chars,
               errorText: _passwordError,
               suffixIcon: IconButton(
-                tooltip: _showPassword ? 'Скрыть пароль' : 'Показать пароль',
+                tooltip: _showPassword ? l10n.hidePassword : l10n.showPassword,
                 onPressed: () => setState(() => _showPassword = !_showPassword),
                 icon: Icon(
                   _showPassword ? AppIcons.eyeSlash : AppIcons.eye,
@@ -139,7 +144,7 @@ class _ChangePasswordSheetBodyState extends State<_ChangePasswordSheetBody> {
           ),
           const SizedBox(height: SabtSpace.m),
           Text(
-            'Подтверждение пароля',
+            l10n.confirmPasswordLabel,
             style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: 6),
@@ -153,10 +158,10 @@ class _ChangePasswordSheetBodyState extends State<_ChangePasswordSheetBody> {
             },
             style: SabtText.input.copyWith(color: c.textPrimary),
             decoration: InputDecoration(
-              hintText: 'Повторите пароль',
+              hintText: l10n.repeatPasswordHint,
               errorText: _confirmError,
               suffixIcon: IconButton(
-                tooltip: _showConfirm ? 'Скрыть пароль' : 'Показать пароль',
+                tooltip: _showConfirm ? l10n.hidePassword : l10n.showPassword,
                 onPressed: () => setState(() => _showConfirm = !_showConfirm),
                 icon: Icon(
                   _showConfirm ? AppIcons.eyeSlash : AppIcons.eye,

@@ -55,7 +55,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
       setState(() {
         _sessions = _sessions?.where((s) => s.id != session.id).toList();
       });
-      SabtToast.show(context, 'Сеанс завершён');
+      SabtToast.show(context, context.l10n.sessionTerminatedToast);
     } on ApiError catch (err) {
       if (!mounted) return;
       SabtToast.show(context, err.message);
@@ -70,7 +70,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
       setState(() {
         _sessions = _sessions?.where((s) => s.isCurrent).toList();
       });
-      SabtToast.show(context, 'Все остальные сеансы завершены');
+      SabtToast.show(context, context.l10n.otherSessionsTerminatedToast);
     } on ApiError catch (err) {
       if (!mounted) return;
       SabtToast.show(context, err.message);
@@ -82,6 +82,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final sessions = _sessions ?? const <SessionInfo>[];
     final hasOtherSessions = sessions.any((s) => !s.isCurrent);
 
@@ -95,27 +96,28 @@ class _SessionsScreenState extends State<SessionsScreen> {
           padding: const EdgeInsets.only(left: SabtSpace.m),
           child: Center(
             child: SabtIconButton(
-              tooltip: 'Назад',
+              tooltip: l10n.back,
               icon: AppIcons.chevronLeft,
               onPressed: () => Navigator.of(context).maybePop(),
             ),
           ),
         ),
         title: Text(
-          'Активные сессии',
+          l10n.activeSessionsTitle,
           style: SabtText.sheetTitle.copyWith(color: c.textPrimary),
         ),
       ),
       body: RefreshIndicator(
         color: c.primary,
         onRefresh: _load,
-        child: _buildBody(c, sessions, hasOtherSessions),
+        child: _buildBody(c, l10n, sessions, hasOtherSessions),
       ),
     );
   }
 
   Widget _buildBody(
     SabtColors c,
+    AppStrings l10n,
     List<SessionInfo> sessions,
     bool hasOtherSessions,
   ) {
@@ -203,7 +205,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
                 ),
                 const SizedBox(height: 14),
                 SabtButton(
-                  label: 'Повторить',
+                  label: l10n.retry,
                   variant: SabtButtonVariant.tint,
                   size: SabtButtonSize.small,
                   onPressed: _load,
@@ -227,7 +229,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
               border: Border.all(color: c.border),
             ),
             child: Text(
-              'Активных сеансов не найдено.',
+              l10n.noActiveSessions,
               textAlign: TextAlign.center,
               style: SabtText.footnote.copyWith(color: c.textTertiary),
             ),
@@ -256,7 +258,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
         if (hasOtherSessions) ...[
           const SizedBox(height: SabtSpace.l),
           SabtButton(
-            label: 'Завершить все остальные сеансы',
+            label: l10n.terminateOtherSessionsButton,
             variant: SabtButtonVariant.dangerTint,
             expand: true,
             loading: _terminatingOthers,
@@ -277,12 +279,14 @@ class _SessionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
+    final l10n = context.l10n;
     final isDesktop =
         session.platform == 'web' || session.platform == 'desktop';
     final timestamp = session.lastActiveAt ?? session.createdAt;
     final timeStr = timestamp == null
         ? null
-        : '${RuDates.dayMonthShort(timestamp)}, '
+        : '${RuDates.dayMonthShort(timestamp, lang: lang)}, '
               '${timestamp.hour.toString().padLeft(2, '0')}:'
               '${timestamp.minute.toString().padLeft(2, '0')}';
 
@@ -337,7 +341,7 @@ class _SessionTile extends StatelessWidget {
                           borderRadius: BorderRadius.circular(SabtRadius.badge),
                         ),
                         child: Text(
-                          'Текущий',
+                          l10n.currentSessionBadge,
                           style: SabtText.micro.copyWith(color: c.success),
                         ),
                       ),
@@ -362,7 +366,7 @@ class _SessionTile extends StatelessWidget {
           if (onTerminate != null) ...[
             const SizedBox(width: 8),
             SabtIconButton(
-              tooltip: 'Завершить сеанс',
+              tooltip: l10n.terminateSessionTooltip,
               icon: AppIcons.logout,
               color: c.danger,
               backgroundColor: c.dangerBg,

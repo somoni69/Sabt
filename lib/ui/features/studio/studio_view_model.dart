@@ -76,7 +76,8 @@ class StudioViewModel extends ChangeNotifier {
   DateTime get selectedDate => _selectedDate;
   String get selectedDayKey => RuDates.key(_selectedDate);
   ScheduleFilter get statusFilter => _statusFilter;
-  int get unreadNotificationsCount => _unreadNotificationCounts['all'] ?? 0;
+  int get unreadNotificationsCount =>
+      _unreadNotificationCounts[NotificationItem.recordsCategory] ?? 0;
   Map<String, int> get unreadNotificationsByCategory =>
       UnmodifiableMapView(_unreadNotificationCounts);
 
@@ -926,15 +927,29 @@ class StudioViewModel extends ChangeNotifier {
 
   Future<NotificationsPage> fetchNotifications({
     int page = 1,
-    String? category,
-  }) => _repository.fetchNotifications(page: page, category: category);
+    String? category = NotificationItem.recordsCategory,
+  }) async {
+    final result = await _repository.fetchNotifications(
+      page: page,
+      category: category,
+    );
+    if (category != NotificationItem.recordsCategory) return result;
+    return NotificationsPage(
+      items: result.items
+          .where((item) => item.isRecordNotification)
+          .toList(growable: false),
+      currentPage: result.currentPage,
+      lastPage: result.lastPage,
+      total: result.total,
+    );
+  }
 
   Future<void> markNotificationRead(NotificationItem item) async {
     if (item.isRead) return;
     final next = Map<String, int>.from(_unreadNotificationCounts);
     if ((next['all'] ?? 0) > 0) next['all'] = next['all']! - 1;
-    final cat = item.category;
-    if (cat != null && (next[cat] ?? 0) > 0) next[cat] = next[cat]! - 1;
+    final cat = item.category ?? NotificationItem.recordsCategory;
+    if ((next[cat] ?? 0) > 0) next[cat] = next[cat]! - 1;
     _unreadNotificationCounts = next;
     _safeNotify();
 
@@ -949,6 +964,7 @@ class StudioViewModel extends ChangeNotifier {
     _unreadNotificationCounts = {
       for (final key in _unreadNotificationCounts.keys) key: 0,
       'all': 0,
+      NotificationItem.recordsCategory: 0,
     };
     _safeNotify();
     try {

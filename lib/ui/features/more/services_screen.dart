@@ -72,10 +72,11 @@ class _ServicesScreenState extends State<ServicesScreen> {
           _ServiceEditorSheet(viewModel: widget.viewModel, service: service),
     );
     if (!mounted || result == null) return;
+    final l10n = context.l10n;
     final message = switch (result) {
-      _ServiceEditorResult.created => 'Услуга добавлена',
-      _ServiceEditorResult.updated => 'Услуга сохранена',
-      _ServiceEditorResult.deleted => 'Услуга удалена',
+      _ServiceEditorResult.created => l10n.serviceAddedToast,
+      _ServiceEditorResult.updated => l10n.serviceSavedToast,
+      _ServiceEditorResult.deleted => l10n.serviceDeletedToast,
     };
     SabtToast.show(context, message);
   }
@@ -83,6 +84,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
 
     return ListenableBuilder(
       listenable: widget.viewModel,
@@ -100,14 +102,14 @@ class _ServicesScreenState extends State<ServicesScreen> {
               padding: const EdgeInsets.only(left: SabtSpace.m),
               child: Center(
                 child: SabtIconButton(
-                  tooltip: 'Назад',
+                  tooltip: l10n.back,
                   icon: AppIcons.chevronLeft,
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
               ),
             ),
             title: Text(
-              'Услуги и цены',
+              l10n.servicesAndPrices,
               style: SabtText.sheetTitle.copyWith(color: c.textPrimary),
             ),
             actions: [
@@ -134,7 +136,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                 duration: duration,
                                 curve: const Cubic(0.23, 1, 0.32, 1),
                                 child: SabtIconButton(
-                                  tooltip: 'Добавить услугу',
+                                  tooltip: l10n.addServiceButton,
                                   icon: AppIcons.plus,
                                   color: c.primary,
                                   backgroundColor: c.primaryTint,
@@ -166,7 +168,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
               children: [
                 if (vm.canManageCompany) ...[
                   SabtButton(
-                    label: 'Добавить услугу',
+                    label: l10n.addServiceButton,
                     icon: AppIcons.plus,
                     expand: true,
                     onPressed: _openServiceEditor,
@@ -184,23 +186,25 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   const _ServicesSkeleton()
                 else if (vm.servicesError != null && services.isEmpty)
                   _StateCard(
-                    title: 'Не удалось загрузить услуги',
+                    title: l10n.servicesLoadFailed,
                     subtitle: vm.servicesError!,
-                    actionLabel: 'Повторить',
+                    actionLabel: l10n.retry,
                     onAction: vm.loadServices,
                   )
                 else if (services.isEmpty)
                   _StateCard(
-                    title: 'Услуг пока нет',
+                    title: l10n.noServicesTitle,
                     subtitle: vm.canManageCompany
-                        ? 'Добавьте первую услугу, чтобы клиенты и мастера могли выбирать её при записи.'
-                        : 'Администратор пока не добавил услуги в каталог.',
-                    actionLabel: vm.canManageCompany ? 'Добавить услугу' : null,
+                        ? l10n.noServicesAdminSubtitle
+                        : l10n.noServicesStaffSubtitle,
+                    actionLabel: vm.canManageCompany
+                        ? l10n.addServiceButton
+                        : null,
                     onAction: vm.canManageCompany ? _openServiceEditor : null,
                   )
                 else ...[
                   Text(
-                    'КАТАЛОГ · ${services.length}',
+                    l10n.catalogHeader(services.length),
                     style: SabtText.captionStrong.copyWith(
                       color: c.textTertiary,
                       letterSpacing: 0.48,
@@ -247,6 +251,7 @@ class _ServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final radius = BorderRadius.circular(SabtRadius.card);
     final description = service.description?.trim() ?? '';
 
@@ -277,7 +282,7 @@ class _ServiceCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      ' · ${service.durationMinutes} мин',
+                      ' · ${service.durationMinutes} ${l10n.minUnit}',
                       style: SabtText.footnote.copyWith(
                         color: c.textTertiary,
                         fontFeatures: SabtText.tabular,
@@ -310,7 +315,7 @@ class _ServiceCard extends StatelessWidget {
             else
               SabtSwitch(
                 value: service.active,
-                semanticLabel: 'Включить услугу ${service.name}',
+                semanticLabel: l10n.toggleServiceSemantics(service.name),
                 onChanged: (_) => onToggle(),
               ),
           ],
@@ -358,7 +363,6 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
   late final TextEditingController _durationController;
   late final TextEditingController _descriptionController;
 
-  late bool _isActive;
   bool _confirmingDelete = false;
   bool _saving = false;
   String? _nameError;
@@ -378,7 +382,6 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
       text: s != null ? '${s.durationMinutes}' : '45',
     );
     _descriptionController = TextEditingController(text: s?.description ?? '');
-    _isActive = s?.active ?? true;
   }
 
   @override
@@ -394,7 +397,7 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
     if (_saving) return;
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      setState(() => _nameError = 'Введите название услуги');
+      setState(() => _nameError = context.l10n.errServiceNameEmpty);
       return;
     }
 
@@ -425,7 +428,7 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
           name: name,
           priceTjs: price,
           durationMinutes: duration,
-          isActive: _isActive,
+          isActive: existing.active,
           description: description,
         );
         if (!mounted) return;
@@ -464,6 +467,7 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
 
     final Widget footer;
     if (_confirmingDelete && _isEditing) {
@@ -472,7 +476,7 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Удалить «${widget.service!.name}» из каталога?',
+            l10n.confirmDeleteService(widget.service!.name),
             textAlign: TextAlign.center,
             style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
           ),
@@ -481,7 +485,7 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
             children: [
               Expanded(
                 child: SabtButton(
-                  label: 'Отмена',
+                  label: l10n.cancel,
                   variant: SabtButtonVariant.secondary,
                   onPressed: _saving
                       ? null
@@ -491,7 +495,7 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
               const SizedBox(width: 10),
               Expanded(
                 child: SabtButton(
-                  label: 'Удалить',
+                  label: l10n.delete,
                   variant: SabtButtonVariant.danger,
                   loading: _saving,
                   onPressed: _delete,
@@ -507,14 +511,14 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           SabtButton(
-            label: 'Сохранить',
+            label: l10n.save,
             expand: true,
             loading: _saving,
             onPressed: _submit,
           ),
           const SizedBox(height: 8),
           SabtButton(
-            label: 'Удалить услугу',
+            label: l10n.deleteServiceButton,
             variant: SabtButtonVariant.dangerTint,
             expand: true,
             onPressed: _saving
@@ -528,7 +532,7 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
       );
     } else {
       footer = SabtButton(
-        label: 'Добавить в каталог',
+        label: l10n.addToCatalogButton,
         expand: true,
         loading: _saving,
         onPressed: _submit,
@@ -536,13 +540,13 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
     }
 
     return SabtSheet(
-      title: _isEditing ? 'Редактировать услугу' : 'Новая услуга',
+      title: _isEditing ? l10n.editServiceTitle : l10n.newServiceTitle,
       footer: footer,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Название',
+            l10n.serviceNameLabel,
             style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: 6),
@@ -556,7 +560,7 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
             },
             style: SabtText.input.copyWith(color: c.textPrimary),
             decoration: InputDecoration(
-              hintText: 'Название услуги',
+              hintText: l10n.serviceNameHint,
               errorText: _nameError,
             ),
           ),
@@ -568,7 +572,7 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Цена (TJS)',
+                      l10n.priceTjsLabel,
                       style: SabtText.footnoteMedium.copyWith(
                         color: c.textSecondary,
                       ),
@@ -594,7 +598,7 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Длительность (мин)',
+                      l10n.durationMinLabel,
                       style: SabtText.footnoteMedium.copyWith(
                         color: c.textSecondary,
                       ),
@@ -618,7 +622,7 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
           ),
           const SizedBox(height: SabtSpace.m),
           Text(
-            'Описание (необязательно)',
+            l10n.descriptionOptionalLabel,
             style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: 6),
@@ -628,53 +632,8 @@ class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
             textInputAction: TextInputAction.done,
             maxLines: 2,
             style: SabtText.input.copyWith(color: c.textPrimary),
-            decoration: const InputDecoration(
-              hintText: 'Коротко об услуге для клиентов',
-            ),
+            decoration: InputDecoration(hintText: l10n.descriptionServiceHint),
           ),
-          if (_isEditing) ...[
-            const SizedBox(height: SabtSpace.m),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: c.surface,
-                borderRadius: BorderRadius.circular(SabtRadius.button),
-                border: Border.all(color: c.border),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Активна в каталоге',
-                          style: SabtText.calloutStrong.copyWith(
-                            color: c.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _isActive
-                              ? 'Доступна для выбора при записи'
-                              : 'Скрыта из каталога записей',
-                          style: SabtText.caption.copyWith(
-                            color: c.textTertiary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  SabtSwitch(
-                    value: _isActive,
-                    semanticLabel: 'Активна в каталоге',
-                    onChanged: (next) => setState(() => _isActive = next),
-                  ),
-                ],
-              ),
-            ),
-          ],
           if (_submitError != null) ...[
             const SizedBox(height: SabtSpace.m),
             Text(

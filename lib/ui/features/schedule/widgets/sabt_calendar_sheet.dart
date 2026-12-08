@@ -28,7 +28,6 @@ class _SabtCalendarSheetBody extends StatefulWidget {
 
 class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody> {
   static const _easeOut = Cubic(0.23, 1, 0.32, 1);
-  static const _weekdaysSingle = ['П', 'В', 'С', 'Ч', 'П', 'С', 'В'];
   static const _calendarGridHeight = 6 * 44.0 + 5 * 6.0;
 
   late DateTime _pickedDate;
@@ -120,17 +119,20 @@ class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
+    final l10n = context.l10n;
     final vm = widget.viewModel;
     final today = vm.todayDate;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final switchDuration = reducedMotion
         ? Duration.zero
         : const Duration(milliseconds: 200);
+    final weekdaysSingle = RuDates.weekdaysSingleFor(lang);
 
     final quickOptions = [
-      ('Вчера', today.subtract(const Duration(days: 1))),
-      ('Сегодня', today),
-      ('Завтра', today.add(const Duration(days: 1))),
+      (l10n.yesterday, today.subtract(const Duration(days: 1))),
+      (l10n.today, today),
+      (l10n.tomorrow, today.add(const Duration(days: 1))),
     ];
 
     final titleKey = ValueKey(
@@ -138,11 +140,13 @@ class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody> {
     );
 
     return SabtSheet(
-      title: 'Выберите дату',
+      title: l10n.pickDateTitle,
       showDividers: false,
       circularCloseButton: true,
       footer: SabtButton(
-        label: 'Показать ${RuDates.weekdayDayMonth(_pickedDate)}',
+        label: l10n.showDateButton(
+          RuDates.weekdayDayMonth(_pickedDate, lang: lang),
+        ),
         expand: true,
         onPressed: () => Navigator.of(context).pop(_pickedDate),
       ),
@@ -223,8 +227,8 @@ class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody> {
                           },
                           child: Text(
                             _pickingMonthYear
-                                ? '${_visibleMonth.year} г.'
-                                : RuDates.monthYear(_visibleMonth),
+                                ? '${_visibleMonth.year} ${l10n.yearShortSuffix}'
+                                : RuDates.monthYear(_visibleMonth, lang: lang),
                             key: titleKey,
                             style: SabtText.calloutStrong.copyWith(
                               color: c.textSecondary,
@@ -249,18 +253,14 @@ class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody> {
               ),
               const Spacer(),
               _PlainArrowButton(
-                tooltip: _pickingMonthYear
-                    ? 'Предыдущий год'
-                    : 'Предыдущий месяц',
+                tooltip: _pickingMonthYear ? l10n.prevYear : l10n.prevMonth,
                 icon: AppIcons.chevronLeft,
                 onPressed: () =>
                     _pickingMonthYear ? _shiftYear(-1) : _shiftMonth(-1),
               ),
               const SizedBox(width: 4),
               _PlainArrowButton(
-                tooltip: _pickingMonthYear
-                    ? 'Следующий год'
-                    : 'Следующий месяц',
+                tooltip: _pickingMonthYear ? l10n.nextYear : l10n.nextMonth,
                 icon: AppIcons.chevronRight,
                 onPressed: () =>
                     _pickingMonthYear ? _shiftYear(1) : _shiftMonth(1),
@@ -284,10 +284,10 @@ class _SabtCalendarSheetBodyState extends State<_SabtCalendarSheetBody> {
                     children: [
                       Row(
                         children: [
-                          for (var i = 0; i < _weekdaysSingle.length; i++)
+                          for (var i = 0; i < weekdaysSingle.length; i++)
                             Expanded(
                               child: Text(
-                                _weekdaysSingle[i],
+                                weekdaysSingle[i],
                                 textAlign: TextAlign.center,
                                 style: SabtText.footnoteMedium.copyWith(
                                   color: c.textPrimary,
@@ -512,6 +512,7 @@ class _MonthPickerGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final months = RuDates.monthsNominativeFor(context.lang);
 
     return Column(
       children: [
@@ -523,7 +524,7 @@ class _MonthPickerGrid extends StatelessWidget {
                 if (col > 0) const SizedBox(width: 8),
                 Expanded(
                   child: _MonthTile(
-                    label: RuDates.monthsNominative[row * 3 + col],
+                    label: months[row * 3 + col],
                     selected: selectedMonth == row * 3 + col + 1,
                     onTap: () => onPickMonth(row * 3 + col + 1),
                     colors: c,
@@ -695,12 +696,13 @@ class _CalendarDayCell extends StatelessWidget {
         ? colors.onPrimary.withValues(alpha: 0.9)
         : colors.primary;
 
+    final lang = context.lang;
+    final l10n = context.l10n;
     final semanticParts = [
-      '${RuDates.weekdayFull(date)}, ${RuDates.dayMonth(date)}',
-      if (isToday) 'сегодня',
-      if (hasBookings)
-        '$bookingsCount ${RuDates.plural(bookingsCount, 'запись', 'записи', 'записей')}',
-      if (isDayOff) 'выходной',
+      '${RuDates.weekdayFull(date, lang: lang)}, ${RuDates.dayMonth(date, lang: lang)}',
+      if (isToday) l10n.todayLower,
+      if (hasBookings) l10n.appointmentsCountWords(bookingsCount),
+      if (isDayOff) l10n.dayOffLower,
     ];
 
     return Semantics(

@@ -38,6 +38,8 @@ class WeeklyRevenueChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
+    final l10n = context.l10n;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
 
     if (isLoading && points.isEmpty) {
@@ -136,7 +138,7 @@ class WeeklyRevenueChart extends StatelessWidget {
             if (onRetry != null) ...[
               const SizedBox(height: 12),
               SabtButton(
-                label: 'Повторить',
+                label: l10n.retry,
                 variant: SabtButtonVariant.tint,
                 size: SabtButtonSize.small,
                 onPressed: onRetry,
@@ -178,8 +180,8 @@ class WeeklyRevenueChart extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               period == AnalyticsPeriod.month
-                  ? 'Нет данных по выручке за текущий месяц'
-                  : 'Нет данных по выручке за текущую неделю',
+                  ? l10n.noRevenueMonth
+                  : l10n.noRevenueWeek,
               style: SabtText.caption.copyWith(color: c.textTertiary),
             ),
           ],
@@ -238,14 +240,14 @@ class WeeklyRevenueChart extends StatelessWidget {
                             ),
                         child: Text.rich(
                           key: ValueKey(
-                            '${period.name}-${selected.dateKey}-${selected.revenue}',
+                            '${period.name}-${selected.dateKey}-${selected.revenue}-${lang.code}',
                           ),
                           TextSpan(
                             style: SabtText.caption.copyWith(
                               color: c.textTertiary,
                             ),
                             children: [
-                              TextSpan(text: '${selected.label}: '),
+                              TextSpan(text: '${selected.labelFor(lang)}: '),
                               TextSpan(
                                 text: formatTjs(selected.revenue),
                                 style: SabtText.captionStrong.copyWith(
@@ -286,6 +288,7 @@ class WeeklyRevenueChart extends StatelessWidget {
                             Expanded(
                               child: _ChartBarColumn(
                                 point: points[i],
+                                period: period,
                                 selected: i == safeIndex,
                                 fillHeight: _fillHeightFor(points[i].revenue),
                                 trackHeight: _trackHeight,
@@ -303,6 +306,7 @@ class WeeklyRevenueChart extends StatelessWidget {
                     : _MonthBarScroller(
                         key: ValueKey('scroll-${period.name}'),
                         points: points,
+                        period: period,
                         selectedIndex: safeIndex,
                         maxRevenue: maxRevenue,
                         trackHeight: _trackHeight,
@@ -327,6 +331,7 @@ class _MonthBarScroller extends StatefulWidget {
   const _MonthBarScroller({
     super.key,
     required this.points,
+    required this.period,
     required this.selectedIndex,
     required this.maxRevenue,
     required this.trackHeight,
@@ -335,6 +340,7 @@ class _MonthBarScroller extends StatefulWidget {
   });
 
   final List<DailyRevenuePoint> points;
+  final AnalyticsPeriod period;
   final int selectedIndex;
   final int maxRevenue;
   final double trackHeight;
@@ -418,6 +424,7 @@ class _MonthBarScrollerState extends State<_MonthBarScroller> {
         width: _columnWidth,
         child: _ChartBarColumn(
           point: widget.points[i],
+          period: widget.period,
           selected: i == widget.selectedIndex,
           fillHeight: _fillHeightFor(widget.points[i].revenue),
           trackHeight: widget.trackHeight,
@@ -449,6 +456,9 @@ class _PeriodTogglePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
+    final l10n = context.l10n;
+    final pillLabel = period.pillLabelFor(lang);
     final radius = BorderRadius.circular(SabtRadius.bar);
     final duration = reducedMotion
         ? Duration.zero
@@ -461,7 +471,7 @@ class _PeriodTogglePill extends StatelessWidget {
 
     return Semantics(
       button: onTap != null,
-      label: 'Период: ${period.pillLabel}. Нажмите, чтобы переключить',
+      label: l10n.periodToggleSemantics(pillLabel),
       onTap: onTap != null ? handleTap : null,
       excludeSemantics: true,
       child: Material(
@@ -493,8 +503,8 @@ class _PeriodTogglePill extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      period.pillLabel,
-                      key: ValueKey(period),
+                      pillLabel,
+                      key: ValueKey('${period.name}-${lang.code}'),
                       style: SabtText.micro.copyWith(color: c.onPrimaryTint),
                     ),
                   ),
@@ -521,6 +531,7 @@ class _PeriodTogglePill extends StatelessWidget {
 class _ChartBarColumn extends StatelessWidget {
   const _ChartBarColumn({
     required this.point,
+    required this.period,
     required this.selected,
     required this.fillHeight,
     required this.trackHeight,
@@ -530,6 +541,7 @@ class _ChartBarColumn extends StatelessWidget {
   });
 
   final DailyRevenuePoint point;
+  final AnalyticsPeriod period;
   final bool selected;
   final double fillHeight;
   final double trackHeight;
@@ -540,6 +552,7 @@ class _ChartBarColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
     final barDuration = reducedMotion
         ? Duration.zero
         : const Duration(milliseconds: 280);
@@ -547,7 +560,7 @@ class _ChartBarColumn extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '${point.label}: ${formatTjs(point.revenue)}',
+      label: '${point.labelFor(lang)}: ${formatTjs(point.revenue)}',
       onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
@@ -585,7 +598,7 @@ class _ChartBarColumn extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              point.shortDay,
+              point.shortDayFor(lang, period),
               maxLines: 1,
               style: (selected ? SabtText.micro : SabtText.microMedium)
                   .copyWith(

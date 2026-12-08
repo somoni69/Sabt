@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:sabt/core/l10n/app_language.dart';
 
 /// Форматирует сумму в TJS с разделителем тысяч по пробелу (`4 070 TJS`).
 String formatTjs(int amount) {
@@ -29,7 +30,10 @@ String clientInitials(String name) {
 }
 
 /// Склонение количества рабочих дней в неделю для подзаголовка в «Ещё».
-String formatWorkDaysCount(int count) {
+String formatWorkDaysCount(int count, {AppLanguage lang = AppLanguage.ru}) {
+  if (lang.isTajik) {
+    return '$count рӯзи корӣ дар ҳафта';
+  }
   final mod100 = count % 100;
   final mod10 = count % 10;
   if (mod100 >= 11 && mod100 <= 14) {

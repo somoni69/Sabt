@@ -25,34 +25,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _confirmLogout() async {
     final confirmed = await showSabtSheet<bool>(
       context,
-      builder: (sheetCtx) => SabtSheet(
-        title: 'Выйти из аккаунта?',
-        footer: Row(
-          children: [
-            Expanded(
-              child: SabtButton(
-                label: 'Отмена',
-                variant: SabtButtonVariant.secondary,
-                onPressed: () => Navigator.of(sheetCtx).pop(false),
+      builder: (sheetCtx) {
+        final l10n = sheetCtx.l10n;
+        return SabtSheet(
+          title: l10n.logoutConfirmTitle,
+          footer: Row(
+            children: [
+              Expanded(
+                child: SabtButton(
+                  label: l10n.cancel,
+                  variant: SabtButtonVariant.secondary,
+                  onPressed: () => Navigator.of(sheetCtx).pop(false),
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: SabtButton(
-                label: 'Выйти',
-                variant: SabtButtonVariant.danger,
-                onPressed: () => Navigator.of(sheetCtx).pop(true),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SabtButton(
+                  label: l10n.logoutTooltip,
+                  variant: SabtButtonVariant.danger,
+                  onPressed: () => Navigator.of(sheetCtx).pop(true),
+                ),
               ),
-            ),
-          ],
-        ),
-        child: Text(
-          'Токен этого устройства будет отозван, и для входа снова потребуется номер и пароль.',
-          style: SabtText.footnote.copyWith(
-            color: sheetCtx.colors.textSecondary,
+            ],
           ),
-        ),
-      ),
+          child: Text(
+            l10n.logoutConfirmBody,
+            style: SabtText.footnote.copyWith(
+              color: sheetCtx.colors.textSecondary,
+            ),
+          ),
+        );
+      },
     );
 
     if (confirmed != true || !mounted) return;
@@ -66,6 +69,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -77,14 +81,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.only(left: SabtSpace.m),
           child: Center(
             child: SabtIconButton(
-              tooltip: 'Назад',
+              tooltip: l10n.back,
               icon: AppIcons.chevronLeft,
               onPressed: () => Navigator.of(context).maybePop(),
             ),
           ),
         ),
         title: Text(
-          'Профиль',
+          l10n.profileTitle,
           style: SabtText.sheetTitle.copyWith(color: c.textPrimary),
         ),
         actions: [
@@ -92,7 +96,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.only(right: SabtSpace.m),
             child: Center(
               child: SabtIconButton(
-                tooltip: 'Выйти',
+                tooltip: l10n.logoutTooltip,
                 icon: AppIcons.logout,
                 color: c.danger,
                 backgroundColor: c.dangerBg,
@@ -130,7 +134,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _ProfileHeaderCard(user: user),
                   const SizedBox(height: SabtSpace.xxl),
                   SabtButton(
-                    label: 'Изменить профиль',
+                    label: l10n.editProfileButton,
                     expand: true,
                     onPressed: user == null
                         ? null
@@ -142,7 +146,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 10),
                   SabtButton(
-                    label: 'Поменять пароль',
+                    label: l10n.changePasswordButton,
                     variant: SabtButtonVariant.tint,
                     icon: AppIcons.lock,
                     expand: true,
@@ -156,7 +160,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   if (user?.isSuperAdmin == true) ...[
                     const SizedBox(height: 10),
                     SabtButton(
-                      label: 'Удалить аккаунт',
+                      label: l10n.deleteAccountButton,
                       variant: SabtButtonVariant.dangerTint,
                       expand: true,
                       onPressed: () => showDeleteAccountSheet(
@@ -192,7 +196,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
-                                  'Политика конфиденциальности',
+                                  l10n.privacyPolicyTitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: SabtText.captionStrong.copyWith(
@@ -226,7 +230,7 @@ class _ProfileHeaderCard extends StatelessWidget {
     final c = context.colors;
     final name = (user?.name.trim().isNotEmpty ?? false)
         ? user!.name.trim()
-        : 'Пользователь Sabt';
+        : context.l10n.sabtUserFallback;
     final phone = user == null
         ? '—'
         : (TjPhone.pretty(user!.phone).isNotEmpty

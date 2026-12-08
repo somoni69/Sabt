@@ -6,6 +6,7 @@ class SabtLogo extends StatelessWidget {
 
   static const String assetDefault = 'assets/logo/sabt_logo.png';
   static const String assetWhite = 'assets/logo/sabt_logo_white.png';
+  static const double aspectRatio = 1024 / 465;
 
   final double height;
   final bool onDark;
@@ -14,8 +15,10 @@ class SabtLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     return Image.asset(
       onDark ? assetWhite : assetDefault,
+      width: height * aspectRatio,
       height: height,
       fit: BoxFit.contain,
+      gaplessPlayback: true,
       semanticLabel: 'Sabt',
     );
   }

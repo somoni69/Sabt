@@ -11,6 +11,7 @@ import 'package:sabt/data/repositories/studio_api_repository.dart';
 import 'package:sabt/domain/models/user_profile.dart';
 import 'package:sabt/ui/features/auth/auth_controller.dart';
 import 'package:sabt/ui/features/studio/studio_view_model.dart';
+import 'package:sabt/ui/kit/sabt_sheet.dart';
 
 import 'support/fake_sabt_backend.dart';
 
@@ -98,12 +99,36 @@ void main() {
     await tester.tap(find.text('Все'));
     await tester.pumpAndSettle();
 
-    // Open appointment detail and change status
+    // Open appointment detail and verify only the 3 allowed statuses are shown
     await tester.tap(find.text('Сиёвуш Каримов'));
     await tester.pumpAndSettle();
     expect(find.text('Детали записи'), findsOneWidget);
 
-    await tester.tap(find.text('Выполнен').last);
+    final detailSheet = find.byType(SabtSheet);
+    expect(
+      find.descendant(of: detailSheet, matching: find.text('В ожидании')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: detailSheet, matching: find.text('Выполнен')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: detailSheet, matching: find.text('Отменён')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: detailSheet, matching: find.text('В процессе')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: detailSheet, matching: find.text('Не явился')),
+      findsNothing,
+    );
+
+    await tester.tap(
+      find.descendant(of: detailSheet, matching: find.text('Выполнен')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Детали записи'), findsNothing);
     expect(
@@ -206,6 +231,7 @@ void main() {
       await tester.tap(find.text('Детская стрижка'));
       await tester.pumpAndSettle();
       expect(find.text('Редактировать услугу'), findsOneWidget);
+      expect(find.text('Активна в каталоге'), findsNothing);
 
       await tester.enterText(
         find.widgetWithText(TextField, 'Название услуги'),
@@ -332,8 +358,9 @@ void main() {
         const Size(390, 844),
       );
 
-      // Bell button in header displays unread count from DB (2)
+      // Bell button in header displays unread count for records only (2, excluding analytics summaries)
       expect(find.bySemanticsLabel('Уведомления'), findsOneWidget);
+      expect(find.text('2'), findsWidgets);
 
       await tester.tap(find.bySemanticsLabel('Уведомления'));
       await tester.pumpAndSettle();
@@ -342,7 +369,9 @@ void main() {
       expect(find.text('Аналитика'), findsNothing);
       expect(find.text('Система'), findsNothing);
       expect(find.text('Новая запись'), findsOneWidget);
-      expect(find.text('Итоги дня'), findsOneWidget);
+      expect(find.text('Проверка присутствия'), findsOneWidget);
+      expect(find.text('Итоги дня'), findsNothing);
+      expect(find.text('Итоги ноября'), findsNothing);
 
       // Tapping a record notification marks it read and jumps schedule to 4 декабря
       await tester.tap(find.text('Новая запись'));

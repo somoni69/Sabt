@@ -6,6 +6,7 @@ import 'package:sabt/core/utils/tj_phone.dart';
 import 'package:sabt/domain/models/user_profile.dart';
 import 'package:sabt/ui/features/auth/auth_controller.dart';
 import 'package:sabt/ui/features/more/services_screen.dart';
+import 'package:sabt/ui/features/more/widgets/language_sheet.dart';
 import 'package:sabt/ui/features/more/widgets/weekly_revenue_chart.dart';
 import 'package:sabt/ui/features/more/work_schedule_screen.dart';
 import 'package:sabt/ui/features/profile/ui/profile_screen.dart';
@@ -26,6 +27,8 @@ class MoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
+    final l10n = context.l10n;
 
     return ColoredBox(
       color: c.groupedBg,
@@ -40,13 +43,16 @@ class MoreScreen extends StatelessWidget {
 
             final servicesSubtitle =
                 viewModel.isLoadingServices && viewModel.services.isEmpty
-                ? 'Загрузка…'
-                : 'Активно ${viewModel.activeServicesCount} из ${viewModel.services.length}';
+                ? l10n.loading
+                : l10n.activeServicesSummary(
+                    viewModel.activeServicesCount,
+                    viewModel.services.length,
+                  );
 
             final scheduleSubtitle =
                 viewModel.isLoadingSchedule && viewModel.workSchedule.isEmpty
-                ? 'Загрузка…'
-                : formatWorkDaysCount(viewModel.openDaysCount);
+                ? l10n.loading
+                : formatWorkDaysCount(viewModel.openDaysCount, lang: lang);
 
             return RefreshIndicator(
               color: c.primary,
@@ -87,8 +93,10 @@ class MoreScreen extends StatelessWidget {
                       children: [...previousChildren, ?currentChild],
                     ),
                     child: _GroupHeader(
-                      viewModel.analyticsPeriod.sectionTitle,
-                      key: ValueKey(viewModel.analyticsPeriod),
+                      viewModel.analyticsPeriod.sectionTitleFor(lang),
+                      key: ValueKey(
+                        '${viewModel.analyticsPeriod.name}-${lang.code}',
+                      ),
                     ),
                   ),
                   WeeklyRevenueChart(
@@ -106,7 +114,7 @@ class MoreScreen extends StatelessWidget {
                   if (profile.bookingPath.isNotEmpty ||
                       viewModel.canEditSchedule) ...[
                     const SizedBox(height: SabtSpace.l),
-                    const _GroupHeader('Онлайн-запись'),
+                    _GroupHeader(l10n.onlineBookingSection),
                     _GroupedCard(
                       children: [
                         if (profile.bookingPath.isNotEmpty)
@@ -114,9 +122,9 @@ class MoreScreen extends StatelessWidget {
                             icon: AppIcons.link,
                             iconTone: SabtIconTone.indigo,
                             title: profile.bookingPath,
-                            subtitle: 'Нажмите, чтобы скопировать ссылку',
+                            subtitle: l10n.tapToCopyLink,
                             trailing: Text(
-                              'Копия',
+                              l10n.copy,
                               style: SabtText.footnoteMedium.copyWith(
                                 color: c.primaryText,
                               ),
@@ -128,7 +136,7 @@ class MoreScreen extends StatelessWidget {
                               if (!context.mounted) return;
                               SabtToast.show(
                                 context,
-                                'Скопировано: ${profile.bookingUrl}',
+                                context.l10n.copiedValue(profile.bookingUrl),
                               );
                             },
                           ),
@@ -138,13 +146,13 @@ class MoreScreen extends StatelessWidget {
                             iconTone: onlineEnabled
                                 ? SabtIconTone.emerald
                                 : SabtIconTone.slate,
-                            title: 'Принимать записи онлайн',
+                            title: l10n.acceptOnlineBookings,
                             subtitle: onlineEnabled
-                                ? 'Витрина открыта для записи'
-                                : 'Запись временно на паузе',
+                                ? l10n.onlineBookingOpen
+                                : l10n.onlineBookingPaused,
                             trailing: SabtSwitch(
                               value: onlineEnabled,
-                              semanticLabel: 'Принимать записи онлайн',
+                              semanticLabel: l10n.acceptOnlineBookings,
                               onChanged: (next) async {
                                 try {
                                   await viewModel.setOnlineBookingEnabled(next);
@@ -152,8 +160,8 @@ class MoreScreen extends StatelessWidget {
                                   SabtToast.show(
                                     context,
                                     next
-                                        ? 'Онлайн-запись включена'
-                                        : 'Онлайн-запись на паузе',
+                                        ? context.l10n.onlineBookingEnabledToast
+                                        : context.l10n.onlineBookingPausedToast,
                                   );
                                 } on ApiError catch (err) {
                                   if (!context.mounted) return;
@@ -166,13 +174,13 @@ class MoreScreen extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: SabtSpace.l),
-                  const _GroupHeader('Настройки работы'),
+                  _GroupHeader(l10n.workSettingsSection),
                   _GroupedCard(
                     children: [
                       _GroupedRow(
                         icon: AppIcons.shop,
                         iconTone: SabtIconTone.violet,
-                        title: 'Услуги и цены',
+                        title: l10n.servicesAndPrices,
                         subtitle: servicesSubtitle,
                         showChevron: true,
                         onTap: () {
@@ -187,7 +195,7 @@ class MoreScreen extends StatelessWidget {
                       _GroupedRow(
                         icon: AppIcons.clock,
                         iconTone: SabtIconTone.amber,
-                        title: 'График работы',
+                        title: l10n.workScheduleTitle,
                         subtitle: scheduleSubtitle,
                         showChevron: true,
                         onTap: () {
@@ -197,6 +205,29 @@ class MoreScreen extends StatelessWidget {
                                   WorkScheduleScreen(viewModel: viewModel),
                             ),
                           );
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: SabtSpace.l),
+                  _GroupHeader(l10n.appSection),
+                  _GroupedCard(
+                    children: [
+                      _GroupedRow(
+                        icon: AppIcons.language,
+                        iconTone: SabtIconTone.sky,
+                        title: l10n.languageTitle,
+                        subtitle: lang.nativeName,
+                        showChevron: true,
+                        onTap: () {
+                          final localeController =
+                              context.maybeLocaleController;
+                          if (localeController != null) {
+                            showLanguageSheet(
+                              context,
+                              controller: localeController,
+                            );
+                          }
                         },
                       ),
                     ],
@@ -220,11 +251,12 @@ class _AccountCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final name = (user?.name.trim().isNotEmpty ?? false)
         ? user!.name.trim()
-        : 'Профиль';
+        : l10n.profileFallback;
     final phone = user == null
-        ? 'Настройки аккаунта'
+        ? l10n.accountSettingsFallback
         : (TjPhone.pretty(user!.phone).isNotEmpty
               ? TjPhone.pretty(user!.phone)
               : user!.phone);
@@ -239,7 +271,7 @@ class _AccountCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Профиль, $name, $subtitle',
+      label: l10n.profileCardSemantics(name, subtitle),
       onTap: handleTap,
       excludeSemantics: true,
       child: Container(

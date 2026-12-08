@@ -138,7 +138,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     try {
       await widget.viewModel.markAllNotificationsRead();
       if (!mounted) return;
-      SabtToast.show(context, 'Все уведомления отмечены прочитанными');
+      SabtToast.show(context, context.l10n.allNotificationsReadToast);
     } on ApiError catch (err) {
       if (!mounted) return;
       SabtToast.show(context, err.message);
@@ -150,6 +150,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   List<(String, List<NotificationItem>)> _groupByDay(
     List<NotificationItem> items,
+    AppLanguage lang,
+    AppStrings l10n,
   ) {
     final today = widget.viewModel.todayDate;
     final yesterday = today.subtract(const Duration(days: 1));
@@ -161,9 +163,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final key = RuDates.key(date);
       grouped.putIfAbsent(key, () => []).add(item);
       labels.putIfAbsent(key, () {
-        if (RuDates.isSameDay(date, today)) return 'Сегодня';
-        if (RuDates.isSameDay(date, yesterday)) return 'Вчера';
-        return RuDates.dayMonth(date);
+        if (RuDates.isSameDay(date, today)) return l10n.today;
+        if (RuDates.isSameDay(date, yesterday)) return l10n.yesterday;
+        return RuDates.dayMonth(date, lang: lang);
       });
     }
 
@@ -173,6 +175,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
+    final l10n = context.l10n;
 
     return ListenableBuilder(
       listenable: widget.viewModel,
@@ -191,14 +195,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               padding: const EdgeInsets.only(left: SabtSpace.m),
               child: Center(
                 child: SabtIconButton(
-                  tooltip: 'Назад',
+                  tooltip: l10n.back,
                   icon: AppIcons.chevronLeft,
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
               ),
             ),
             title: Text(
-              'Уведомления',
+              l10n.notificationsTitle,
               style: SabtText.sheetTitle.copyWith(color: c.textPrimary),
             ),
             actions: [
@@ -207,7 +211,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   padding: const EdgeInsets.only(right: SabtSpace.m),
                   child: Center(
                     child: SabtIconButton(
-                      tooltip: 'Прочитать все',
+                      tooltip: l10n.markAllReadTooltip,
                       icon: AppIcons.markAllRead,
                       color: c.primary,
                       backgroundColor: c.primaryTint,
@@ -221,14 +225,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           body: RefreshIndicator(
             color: c.primary,
             onRefresh: _loadFirstPage,
-            child: _buildBody(c),
+            child: _buildBody(c, lang, l10n),
           ),
         );
       },
     );
   }
 
-  Widget _buildBody(SabtColors c) {
+  Widget _buildBody(SabtColors c, AppLanguage lang, AppStrings l10n) {
     if (_isLoading && _items.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -255,9 +259,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           _EmptyStateCard(
             icon: AppIcons.warning,
             tone: SabtIconTone.crimson,
-            title: 'Не удалось загрузить уведомления',
+            title: l10n.notificationsLoadFailed,
             subtitle: _error!,
-            actionLabel: 'Повторить',
+            actionLabel: l10n.retry,
             onAction: _loadFirstPage,
           ),
         ],
@@ -273,18 +277,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           SabtSpace.screen,
           SabtSpace.xxl,
         ),
-        children: const [
+        children: [
           _EmptyStateCard(
             icon: AppIcons.notificationActive,
             tone: SabtIconTone.violet,
-            title: 'Уведомлений нет',
-            subtitle: 'Здесь появятся новые записи, отмены и важные события.',
+            title: l10n.noNotificationsTitle,
+            subtitle: l10n.noNotificationsSubtitle,
           ),
         ],
       );
     }
 
-    final groups = _groupByDay(_items);
+    final groups = _groupByDay(_items, lang, l10n);
 
     return ListView.builder(
       controller: _scrollController,
@@ -356,12 +360,11 @@ class _NotificationCard extends StatelessWidget {
     if (kind.contains('cancel') || kind.contains('no_show')) {
       return (AppIcons.calendarRemove, SabtIconTone.crimson);
     }
-    if (item.category == 'analytics' || kind.contains('summary')) {
-      return (AppIcons.chart, SabtIconTone.amber);
-    }
-    if (item.category == 'records' ||
+    if (item.category == NotificationItem.recordsCategory ||
         kind.contains('appointment') ||
-        kind.contains('booked')) {
+        kind.contains('booked') ||
+        kind.contains('presence') ||
+        kind.contains('client')) {
       return (AppIcons.calendarCheck, SabtIconTone.violet);
     }
     return (AppIcons.notificationActive, SabtIconTone.slate);
@@ -370,6 +373,7 @@ class _NotificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final (icon, iconTone) = _visual();
     final unread = !item.isRead;
     final radius = BorderRadius.circular(SabtRadius.card);
@@ -377,7 +381,9 @@ class _NotificationCard extends StatelessWidget {
         '${item.createdAt.hour.toString().padLeft(2, '0')}:'
         '${item.createdAt.minute.toString().padLeft(2, '0')}';
 
-    final title = item.title.isNotEmpty ? item.title : 'Уведомление';
+    final title = item.title.isNotEmpty
+        ? item.title
+        : l10n.defaultNotificationTitle;
 
     return Container(
       decoration: BoxDecoration(
@@ -452,7 +458,7 @@ class _NotificationCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Открыть в расписании',
+                              l10n.openInSchedule,
                               style: SabtText.captionStrong.copyWith(
                                 color: c.primaryText,
                               ),

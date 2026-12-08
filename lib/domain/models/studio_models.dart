@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:sabt/core/l10n/app_language.dart';
 import 'package:sabt/core/utils/ru_dates.dart';
 import 'package:sabt/domain/models/appointment.dart';
 
@@ -60,6 +61,11 @@ class ScheduleDay {
   final bool isToday;
 
   DateTime get date => RuDates.parseKey(key);
+
+  String dowFor(AppLanguage lang) => RuDates.weekdayShort(date, lang: lang);
+
+  String labelFor(AppLanguage lang) =>
+      RuDates.weekdayDayMonth(date, lang: lang);
 }
 
 @immutable
@@ -123,13 +129,16 @@ class ServiceItem {
 }
 
 enum WorkSchedulePreset {
-  fiveTwo('5/2 (Пн–Пт)'),
-  sixOne('6/1 (Пн–Сб)'),
-  everyDay('Каждый день');
+  fiveTwo('5/2 (Пн–Пт)', '5/2 (Дш–Ҷм)'),
+  sixOne('6/1 (Пн–Сб)', '6/1 (Дш–Шб)'),
+  everyDay('Каждый день', 'Ҳар рӯз');
 
-  const WorkSchedulePreset(this.label);
+  const WorkSchedulePreset(this.label, this.labelTg);
 
   final String label;
+  final String labelTg;
+
+  String labelFor(AppLanguage lang) => lang.isTajik ? labelTg : label;
 }
 
 @immutable
@@ -199,12 +208,26 @@ class WorkDay {
   final String toTime;
   final List<TimeRangeMinutes> intervals;
 
-  String get hoursLabel {
-    if (!isOpen) return 'Выходной';
+  String get hoursLabel => hoursLabelFor(AppLanguage.ru);
+
+  String hoursLabelFor(AppLanguage lang) {
+    if (!isOpen) return lang.isTajik ? 'Истироҳат' : 'Выходной';
     if (intervals.isNotEmpty) {
       return intervals.map((r) => r.pretty).join(', ');
     }
     return '$fromTime – $toTime';
+  }
+
+  String dayNameFor(AppLanguage lang) {
+    final idx = apiKeys.indexOf(apiKey);
+    if (idx < 0) return dayName;
+    return RuDates.weekdaysFullFor(lang)[idx];
+  }
+
+  String shortNameFor(AppLanguage lang) {
+    final idx = apiKeys.indexOf(apiKey);
+    if (idx < 0) return shortName;
+    return RuDates.weekdaysShortFor(lang)[idx];
   }
 
   List<String> toApiIntervals() {
@@ -422,14 +445,28 @@ class EmployeeDetails {
 }
 
 enum AnalyticsPeriod {
-  week('week', '7 дней', 'Итоги за неделю'),
-  month('month', 'Месяц', 'Итоги за месяц');
+  week('week', '7 дней', '7 рӯз', 'Итоги за неделю', 'Ҷамъбасти ҳафта'),
+  month('month', 'Месяц', 'Моҳ', 'Итоги за месяц', 'Ҷамъбасти моҳ');
 
-  const AnalyticsPeriod(this.apiValue, this.pillLabel, this.sectionTitle);
+  const AnalyticsPeriod(
+    this.apiValue,
+    this.pillLabel,
+    this.pillLabelTg,
+    this.sectionTitle,
+    this.sectionTitleTg,
+  );
 
   final String apiValue;
   final String pillLabel;
+  final String pillLabelTg;
   final String sectionTitle;
+  final String sectionTitleTg;
+
+  String pillLabelFor(AppLanguage lang) =>
+      lang.isTajik ? pillLabelTg : pillLabel;
+
+  String sectionTitleFor(AppLanguage lang) =>
+      lang.isTajik ? sectionTitleTg : sectionTitle;
 
   AnalyticsPeriod get toggled => this == AnalyticsPeriod.week
       ? AnalyticsPeriod.month
@@ -455,6 +492,19 @@ class DailyRevenuePoint {
   final int records;
   final bool isOff;
   final bool isFuture;
+
+  String shortDayFor(AppLanguage lang, AnalyticsPeriod period) {
+    if (period == AnalyticsPeriod.month) return shortDay;
+    final parsed = DateTime.tryParse(dateKey);
+    if (parsed == null) return shortDay;
+    return RuDates.weekdayShort(parsed, lang: lang);
+  }
+
+  String labelFor(AppLanguage lang) {
+    final parsed = DateTime.tryParse(dateKey);
+    if (parsed == null) return label;
+    return RuDates.weekdayDayMonth(parsed, lang: lang);
+  }
 }
 
 @immutable

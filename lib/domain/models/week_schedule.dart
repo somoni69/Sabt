@@ -1,20 +1,30 @@
 import 'package:flutter/foundation.dart';
+import 'package:sabt/core/l10n/app_language.dart';
 import 'package:sabt/core/utils/ru_dates.dart';
 import 'package:sabt/domain/models/studio_models.dart';
 
 /// Готовые варианты графика (полностью совпадают с `app_business`):
 /// в каждом варианте обеденный перерыв 12:00–13:00 включён сразу.
 enum SchedulePreset {
-  daily('Каждый день', 7, 9 * 60, 20 * 60),
-  monSat('Пн–Сб', 6, 9 * 60, 19 * 60),
-  monFri('Пн–Пт', 5, 9 * 60, 18 * 60);
+  daily('Каждый день', 'Ҳар рӯз', 7, 9 * 60, 20 * 60),
+  monSat('Пн–Сб', 'Дш–Шб', 6, 9 * 60, 19 * 60),
+  monFri('Пн–Пт', 'Дш–Ҷм', 5, 9 * 60, 18 * 60);
 
-  const SchedulePreset(this.title, this.dayCount, this.from, this.to);
+  const SchedulePreset(
+    this.title,
+    this.titleTg,
+    this.dayCount,
+    this.from,
+    this.to,
+  );
 
   final String title;
+  final String titleTg;
   final int dayCount;
   final int from;
   final int to;
+
+  String titleFor(AppLanguage lang) => lang.isTajik ? titleTg : title;
 
   Set<int> get days => {for (var d = 0; d < dayCount; d++) d};
 
@@ -379,7 +389,9 @@ class WeekScheduleEditorState {
   bool get hasWorkingDays => week.values.any((d) => d != null);
 
   /// Подпись справа от «Свой график», когда он выбран.
-  String? get customHoursLabel {
+  String? get customHoursLabel => customHoursLabelFor(AppLanguage.ru);
+
+  String? customHoursLabelFor(AppLanguage lang) {
     if (preset != null) return null;
     if (!perDay) return commonDay.hours;
     final hours = {
@@ -387,11 +399,15 @@ class WeekScheduleEditorState {
         if (day != null) day.hours,
     };
     if (hours.isEmpty) return null;
-    return hours.length == 1 ? hours.single : 'по дням';
+    return hours.length == 1
+        ? hours.single
+        : (lang.isTajik ? 'аз рӯи рӯзҳо' : 'по дням');
   }
 
   /// Краткая сводка графика одной строкой: «Пн–Сб, 09:00–19:00» и т. п.
-  String get summaryLabel {
+  String get summaryLabel => summaryLabelFor(AppLanguage.ru);
+
+  String summaryLabelFor(AppLanguage lang) {
     final working = <int>[];
     final hours = <String>{};
     for (var d = 0; d < WorkDay.apiKeys.length; d++) {
@@ -400,19 +416,25 @@ class WeekScheduleEditorState {
       working.add(d);
       hours.add(item.hours);
     }
-    if (working.isEmpty) return 'Выходные на всю неделю';
+    if (working.isEmpty) {
+      return lang.isTajik ? 'Тамоми ҳафта истироҳат' : 'Выходные на всю неделю';
+    }
 
-    const labels = RuDates.weekdaysShort;
+    final labels = RuDates.weekdaysShortFor(lang);
     final String daysText;
     if (working.length == 7) {
-      daysText = 'Каждый день';
+      daysText = lang.isTajik ? 'Ҳар рӯз' : 'Каждый день';
     } else if (working.length > 2 &&
         working.last - working.first + 1 == working.length) {
       daysText = '${labels[working.first]}–${labels[working.last]}';
     } else {
       daysText = working.map((d) => labels[d]).join(', ');
     }
-    final hoursText = hours.length == 1 ? hours.single : 'часы по дням разные';
+    final hoursText = hours.length == 1
+        ? hours.single
+        : (lang.isTajik
+              ? 'соатҳо дар рӯзҳо гуногунанд'
+              : 'часы по дням разные');
     return '$daysText, $hoursText';
   }
 

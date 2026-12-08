@@ -91,7 +91,7 @@ class _DeleteAccountSheetBodyState extends State<_DeleteAccountSheetBody> {
 
   Future<void> _confirmDelete(String code) async {
     if (code.length < 4) {
-      setState(() => _error = 'Введите 4-значный SMS-код');
+      setState(() => _error = context.l10n.errEnter4DigitCode);
       return;
     }
     setState(() {
@@ -113,12 +113,13 @@ class _DeleteAccountSheetBodyState extends State<_DeleteAccountSheetBody> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
 
     if (_step == 1) {
       return SabtSheet(
-        title: 'Удаление аккаунта',
+        title: l10n.deleteAccountTitle,
         footer: SabtButton(
-          label: 'Отправить SMS-код',
+          label: l10n.sendSmsCodeButton,
           variant: SabtButtonVariant.danger,
           expand: true,
           loading: _loading,
@@ -140,7 +141,7 @@ class _DeleteAccountSheetBodyState extends State<_DeleteAccountSheetBody> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Это действие необратимо. Будет удалена компания, услуги, настройки и все записи.',
+                      l10n.deleteAccountWarning,
                       style: SabtText.footnoteMedium.copyWith(color: c.danger),
                     ),
                   ),
@@ -149,7 +150,7 @@ class _DeleteAccountSheetBodyState extends State<_DeleteAccountSheetBody> {
             ),
             const SizedBox(height: SabtSpace.l),
             Text(
-              'SMS-код подтверждения придёт на привязанный номер:',
+              l10n.deleteAccountSmsPrompt,
               style: SabtText.footnote.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: 8),
@@ -187,9 +188,9 @@ class _DeleteAccountSheetBodyState extends State<_DeleteAccountSheetBody> {
     }
 
     return SabtSheet(
-      title: 'Подтверждение удаления',
+      title: l10n.confirmDeleteTitle,
       footer: SabtButton(
-        label: 'Удалить аккаунт навсегда',
+        label: l10n.deleteForeverButton,
         variant: SabtButtonVariant.danger,
         expand: true,
         loading: _loading,
@@ -199,7 +200,7 @@ class _DeleteAccountSheetBodyState extends State<_DeleteAccountSheetBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Введите 4-значный код из SMS, отправленный на ${widget.phone}',
+            l10n.deleteEnterCodePrompt(widget.phone),
             style: SabtText.footnote.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: SabtSpace.l),
@@ -222,7 +223,7 @@ class _DeleteAccountSheetBodyState extends State<_DeleteAccountSheetBody> {
           const SizedBox(height: SabtSpace.m),
           if (_countdown == 0)
             SabtButton(
-              label: 'Отправить код ещё раз',
+              label: l10n.resendCodeButton,
               variant: SabtButtonVariant.text,
               expand: true,
               onPressed: _loading ? null : _sendOtp,
@@ -230,7 +231,7 @@ class _DeleteAccountSheetBodyState extends State<_DeleteAccountSheetBody> {
           else
             Center(
               child: Text(
-                'Повторная отправка через $_countdown сек.',
+                l10n.resendCountdown(_countdown),
                 style: SabtText.footnote.copyWith(color: c.textTertiary),
               ),
             ),

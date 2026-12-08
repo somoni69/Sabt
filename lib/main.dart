@@ -12,9 +12,8 @@ void main() {
   );
   runApp(const SabtApp());
   unawaited(
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-    ]).catchError((_) {}),
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp])
+        .catchError((_) {}),
   );
   unawaited(ApiConfig.load());
 }

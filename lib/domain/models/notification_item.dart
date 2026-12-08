@@ -1,22 +1,10 @@
 import 'package:flutter/foundation.dart';
 
-/// Фильтр категорий на экране уведомлений Sabt (без AI-бота).
-enum NotificationFilter {
-  all(null, 'Все', 'all'),
-  records('records', 'Записи', 'records'),
-  analytics('analytics', 'Аналитика', 'analytics'),
-  system('system', 'Система', 'system');
-
-  const NotificationFilter(this.apiValue, this.label, this.countKey);
-
-  final String? apiValue;
-  final String label;
-  final String countKey;
-}
-
 /// Уведомление из БД Sabt (`GET /dashboard/notifications`).
 @immutable
 class NotificationItem {
+  /// Категория уведомлений по записям и клиентам (без итогов, статистики и системных).
+  static const recordsCategory = 'records';
   const NotificationItem({
     required this.id,
     required this.type,
@@ -44,6 +32,27 @@ class NotificationItem {
   final DateTime createdAt;
 
   bool get isRead => readAt != null;
+
+  /// Относится ли уведомление к записям и клиентам (без итогов, статистики и системных).
+  bool get isRecordNotification {
+    final normalizedCategory = category?.toLowerCase();
+    if (normalizedCategory != null && normalizedCategory != recordsCategory) {
+      return false;
+    }
+    final normalizedKind = resolvedKind.toLowerCase();
+    final normalizedType = shortType.toLowerCase();
+    if (normalizedKind.contains('summary') ||
+        normalizedKind.contains('analytics') ||
+        normalizedKind.contains('stat') ||
+        normalizedKind.contains('subscription') ||
+        normalizedType == 'daysummary' ||
+        normalizedType == 'monthsummary' ||
+        normalizedType == 'subscriptionexpiring' ||
+        normalizedType == 'aisubscriptionexpiring') {
+      return false;
+    }
+    return true;
+  }
 
   /// Короткое имя класса уведомления (без PHP namespace).
   String get shortType {

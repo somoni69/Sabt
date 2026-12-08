@@ -56,9 +56,11 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
       if (!mounted) return;
       Navigator.of(context).pop();
       if (widget.parentContext.mounted) {
+        final parentLang = widget.parentContext.lang;
+        final parentL10n = widget.parentContext.l10n;
         SabtToast.show(
           widget.parentContext,
-          'Статус обновлён: ${status.label}',
+          parentL10n.statusUpdatedToast(status.labelFor(parentLang)),
         );
       }
     } on ApiError catch (err) {
@@ -80,7 +82,10 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
       if (!mounted) return;
       Navigator.of(context).pop();
       if (widget.parentContext.mounted) {
-        SabtToast.show(widget.parentContext, 'Запись удалена');
+        SabtToast.show(
+          widget.parentContext,
+          widget.parentContext.l10n.appointmentDeletedToast,
+        );
       }
     } on ApiError catch (err) {
       if (!mounted) return;
@@ -92,15 +97,22 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.lang;
+    final l10n = context.l10n;
     final appt = widget.viewModel.findAppointmentById(widget.appointmentId);
     if (appt == null) {
-      return const SabtSheet(title: 'Детали записи', child: SizedBox.shrink());
+      return SabtSheet(
+        title: l10n.appointmentDetailsTitle,
+        child: const SizedBox.shrink(),
+      );
     }
 
     final c = context.colors;
+    final clientName = appt.clientNameFor(lang);
+    final serviceName = appt.serviceNameFor(lang);
 
     return SabtSheet(
-      title: 'Детали записи',
+      title: l10n.appointmentDetailsTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -122,7 +134,7 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
                     borderRadius: BorderRadius.circular(SabtRadius.button),
                   ),
                   child: Text(
-                    clientInitials(appt.clientName),
+                    clientInitials(clientName),
                     style: SabtText.bodyStrong.copyWith(color: c.onPrimaryTint),
                   ),
                 ),
@@ -132,7 +144,7 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        appt.clientName,
+                        clientName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: SabtText.bodyStrong.copyWith(
@@ -141,9 +153,7 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        appt.phone.isNotEmpty
-                            ? appt.phone
-                            : 'Без номера телефона',
+                        appt.phone.isNotEmpty ? appt.phone : l10n.withoutPhone,
                         style: SabtText.footnote.copyWith(
                           color: c.textTertiary,
                           fontFeatures: SabtText.tabular,
@@ -154,7 +164,7 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
                 ),
                 if (appt.phone.isNotEmpty)
                   SabtIconButton(
-                    tooltip: 'Скопировать номер',
+                    tooltip: l10n.copyPhoneTooltip,
                     icon: AppIcons.copy,
                     iconSize: 18,
                     onPressed: () async {
@@ -162,7 +172,7 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
                       if (!widget.parentContext.mounted) return;
                       SabtToast.show(
                         widget.parentContext,
-                        'Скопировано: ${appt.phone}',
+                        widget.parentContext.l10n.copiedValue(appt.phone),
                       );
                     },
                   ),
@@ -173,12 +183,12 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
           Row(
             children: [
               Expanded(
-                child: _InfoTile(label: 'Услуга', value: appt.serviceName),
+                child: _InfoTile(label: l10n.serviceLabel, value: serviceName),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _InfoTile(
-                  label: 'Время и сумма',
+                  label: l10n.timeAndPriceLabel,
                   value: '${appt.time} · ${formatTjs(appt.priceTjs)}',
                   tabular: true,
                 ),
@@ -194,43 +204,35 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
                 borderRadius: BorderRadius.circular(SabtRadius.tile),
               ),
               child: Text(
-                'Комментарий: ${appt.note}',
+                l10n.commentLine(appt.note),
                 style: SabtText.footnote.copyWith(color: c.textSecondary),
               ),
             ),
           ],
           const SizedBox(height: SabtSpace.l),
           Text(
-            'Статус записи (в 1 касание)',
+            l10n.statusOneTapLabel,
             style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: 8),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: AppointmentStatus.selectable.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              mainAxisExtent: 44,
-            ),
-            itemBuilder: (context, index) {
-              final status = AppointmentStatus.selectable[index];
-              final selected = appt.status == status;
-              final palette = status.palette(c);
-
-              return _StatusOptionButton(
-                label: status.label,
-                dotColor: palette.accent,
-                selected: selected,
-                enabled: !_busy,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  _setStatus(status);
-                },
-              );
-            },
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, status)
+                  in AppointmentStatus.selectable.indexed) ...[
+                if (index > 0) const SizedBox(height: 8),
+                _StatusOptionButton(
+                  label: status.labelFor(lang),
+                  dotColor: status.palette(c).accent,
+                  selected: appt.status == status,
+                  enabled: !_busy,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    _setStatus(status);
+                  },
+                ),
+              ],
+            ],
           ),
           if (_error != null) ...[
             const SizedBox(height: SabtSpace.m),
@@ -241,7 +243,7 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
           ],
           const SizedBox(height: SabtSpace.l),
           SabtButton(
-            label: 'Удалить запись',
+            label: l10n.deleteAppointmentButton,
             variant: SabtButtonVariant.dangerTint,
             size: SabtButtonSize.medium,
             expand: true,
@@ -332,37 +334,47 @@ class _StatusOptionButton extends StatelessWidget {
           borderRadius: radius,
           side: BorderSide(color: selected ? c.primary : c.border),
         ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: enabled ? onTap : null,
           borderRadius: radius,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: SabtSize.minTouch),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: dotColor,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        (selected
-                                ? SabtText.footnoteStrong
-                                : SabtText.footnoteMedium)
-                            .copyWith(
-                              color: selected ? c.onPrimaryTint : c.textPrimary,
-                            ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          (selected
+                                  ? SabtText.footnoteStrong
+                                  : SabtText.footnoteMedium)
+                              .copyWith(
+                                color: selected
+                                    ? c.onPrimaryTint
+                                    : c.textPrimary,
+                              ),
+                    ),
                   ),
-                ),
-              ],
+                  if (selected) ...[
+                    const SizedBox(width: 8),
+                    Icon(AppIcons.tickCircle, size: 18, color: c.primary),
+                  ],
+                ],
+              ),
             ),
           ),
         ),

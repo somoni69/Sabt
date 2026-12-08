@@ -258,5 +258,27 @@ void main() {
         expect(vm.weeklyRevenue.length, 7);
       },
     );
+
+    test('notifications expose only records and client events, excluding summaries and analytics', () async {
+      final (vm, _) = await createBoundVm();
+      addTearDown(vm.dispose);
+
+      // 2 unread record notifications + 2 unread analytics summaries in fake DB -> badge shows 2
+      expect(vm.unreadNotificationsCount, 2);
+
+      final page = await vm.fetchNotifications();
+      expect(page.items.length, 2);
+      expect(
+        page.items.map((n) => n.title),
+        containsAll(['Новая запись', 'Проверка присутствия']),
+      );
+      expect(page.items.every((n) => n.isRecordNotification), isTrue);
+
+      await vm.markNotificationRead(page.items.first);
+      expect(vm.unreadNotificationsCount, 1);
+
+      await vm.markAllNotificationsRead();
+      expect(vm.unreadNotificationsCount, 0);
+    });
   });
 }

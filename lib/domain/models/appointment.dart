@@ -1,19 +1,23 @@
 import 'package:flutter/foundation.dart';
 import 'package:sabt/app/theme/sabt_colors.dart';
+import 'package:sabt/core/l10n/app_language.dart';
 import 'package:sabt/core/utils/ru_dates.dart';
 
 enum AppointmentStatus {
-  pending('pending', 'В ожидании'),
-  inProgress('in_progress', 'В процессе'),
-  completed('completed', 'Выполнен'),
-  cancelled('cancelled', 'Отменён'),
-  noShow('no_show', 'Не явился'),
-  quick('pending', 'Быстрая запись');
+  pending('pending', 'В ожидании', 'Дар интизорӣ'),
+  inProgress('in_progress', 'В процессе', 'Дар раванд'),
+  completed('completed', 'Выполнен', 'Иҷро шуд'),
+  cancelled('cancelled', 'Отменён', 'Бекор шуд'),
+  noShow('no_show', 'Не явился', 'Наомад'),
+  quick('pending', 'Быстрая запись', 'Сабти зуд');
 
-  const AppointmentStatus(this.apiValue, this.label);
+  const AppointmentStatus(this.apiValue, this.label, this.labelTg);
 
   final String apiValue;
   final String label;
+  final String labelTg;
+
+  String labelFor(AppLanguage lang) => lang.isTajik ? labelTg : label;
 
   static AppointmentStatus fromApi(String? status, {bool isQuick = false}) {
     final parsed = switch (status) {
@@ -41,29 +45,33 @@ enum AppointmentStatus {
   /// Статусы, доступные для смены в 1 касание в деталях записи.
   static const selectable = [
     AppointmentStatus.pending,
-    AppointmentStatus.inProgress,
     AppointmentStatus.completed,
-    AppointmentStatus.noShow,
     AppointmentStatus.cancelled,
   ];
 }
 
 enum ScheduleFilter {
-  free('Свободные окна'),
-  all('Все');
+  free('Свободные окна', 'Вақтҳои холӣ'),
+  all('Все', 'Ҳама');
 
-  const ScheduleFilter(this.label);
+  const ScheduleFilter(this.label, this.labelTg);
 
   final String label;
+  final String labelTg;
+
+  String labelFor(AppLanguage lang) => lang.isTajik ? labelTg : label;
 }
 
 enum BookingMode {
-  standard('С именем'),
-  quick('Быстрая (без имени)');
+  standard('С именем', 'Бо ном'),
+  quick('Быстрая (без имени)', 'Зуд (бе ном)');
 
-  const BookingMode(this.label);
+  const BookingMode(this.label, this.labelTg);
 
   final String label;
+  final String labelTg;
+
+  String labelFor(AppLanguage lang) => lang.isTajik ? labelTg : label;
 }
 
 @immutable
@@ -111,6 +119,33 @@ class Appointment {
   bool get occupiesSlot =>
       status != AppointmentStatus.cancelled &&
       status != AppointmentStatus.noShow;
+
+  String sourceFor(AppLanguage lang) {
+    if (!lang.isTajik) return source;
+    return switch (source) {
+      'Быстрая' => 'Зуд',
+      'Вручную' => 'Дастӣ',
+      _ => source,
+    };
+  }
+
+  String clientNameFor(AppLanguage lang) {
+    if (!lang.isTajik) return clientName;
+    return switch (clientName) {
+      'Гость (быстрая запись)' => 'Меҳмон (сабти зуд)',
+      'Гость' => 'Меҳмон',
+      _ => clientName,
+    };
+  }
+
+  String serviceNameFor(AppLanguage lang) {
+    if (!lang.isTajik) return serviceName;
+    return switch (serviceName) {
+      'Быстрая запись' => 'Сабти зуд',
+      'Услуга' => 'Хизматрасонӣ',
+      _ => serviceName,
+    };
+  }
 
   Appointment copyWith({AppointmentStatus? status}) {
     return Appointment(

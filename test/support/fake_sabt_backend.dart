@@ -188,6 +188,33 @@ class FakeSabtBackend implements HttpClientAdapter {
            'read_at': null,
            'created_at': '2026-12-02T21:00:00',
          },
+         {
+           'id': 'notif-3',
+           'type': r'App\Notifications\AppointmentPresenceCheck',
+           'category': 'records',
+           'data': {
+             'title': 'Проверка присутствия',
+             'message': 'Клиент Алишер Рахимов пришёл на запись?',
+             'kind': 'presence_check',
+             'appointmentId': 'appt-1',
+             'appointmentDate': '2026-12-03',
+             'appointmentTime': '10:00',
+           },
+           'read_at': null,
+           'created_at': '2026-12-03T10:45:00',
+         },
+         {
+           'id': 'notif-4',
+           'type': r'App\Notifications\MonthSummary',
+           'category': 'analytics',
+           'data': {
+             'title': 'Итоги ноября',
+             'message': 'Выручка 1 050 TJS, записей: 6, новых клиентов: 1',
+             'kind': 'month_summary',
+           },
+           'read_at': null,
+           'created_at': '2026-12-01T09:00:00',
+         },
        ];
 
   final String employeeId;

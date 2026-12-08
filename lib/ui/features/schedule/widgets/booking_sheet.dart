@@ -45,13 +45,9 @@ class _BookingSheetBody extends StatefulWidget {
 }
 
 enum _DayPeriod {
-  morning('Утро'),
-  day('День'),
-  evening('Вечер');
-
-  const _DayPeriod(this.label);
-
-  final String label;
+  morning,
+  day,
+  evening;
 
   static _DayPeriod fromMinutes(int minutes) {
     final hour = minutes ~/ 60;
@@ -202,7 +198,7 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
     if (_mode == BookingMode.standard &&
         _phoneController.text.trim().isNotEmpty &&
         e164Phone.isEmpty) {
-      setState(() => _error = 'Введите все 9 цифр номера после +992');
+      setState(() => _error = context.l10n.errPhoneAll9Digits);
       return;
     }
 
@@ -226,7 +222,7 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
       if (widget.parentContext.mounted) {
         SabtToast.show(
           widget.parentContext,
-          'Запись на $_selectedTime добавлена',
+          widget.parentContext.l10n.bookingAddedToast(_selectedTime),
         );
       }
     } on ApiError catch (err) {
@@ -240,10 +236,12 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final lang = context.lang;
+    final l10n = context.l10n;
     final activeServices = widget.viewModel.activeServices;
     final currentService = _findSelectedService(activeServices);
     final durationMinutes = currentService?.durationMinutes ?? 30;
-    final dayLabel = widget.viewModel.selectedDay.label;
+    final dayLabel = widget.viewModel.selectedDay.labelFor(lang);
     final startMinutes = _parseTimeMinutes(_selectedTime) ?? 10 * 60;
     final endTime = TimeRangeMinutes.formatMinutes(
       (startMinutes + durationMinutes).clamp(0, 23 * 60 + 59),
@@ -262,9 +260,9 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
     );
 
     return SabtSheet(
-      title: 'Новая запись',
+      title: l10n.newBookingTitle,
       footer: SabtButton(
-        label: 'Создать запись',
+        label: l10n.createBookingButton,
         expand: true,
         loading: _submitting,
         onPressed: _submit,
@@ -273,9 +271,12 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SabtSegmented<BookingMode>(
-            segments: const [
-              SabtSegment(BookingMode.standard, 'С именем'),
-              SabtSegment(BookingMode.quick, 'Быстрая (без имени)'),
+            segments: [
+              SabtSegment(
+                BookingMode.standard,
+                BookingMode.standard.labelFor(lang),
+              ),
+              SabtSegment(BookingMode.quick, BookingMode.quick.labelFor(lang)),
             ],
             value: _mode,
             onChanged: (next) => setState(() {
@@ -285,7 +286,7 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
           ),
           const SizedBox(height: SabtSpace.l),
           Text(
-            'Услуга',
+            l10n.serviceLabel,
             style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: 6),
@@ -298,7 +299,7 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
                 border: Border.all(color: c.border),
               ),
               child: Text(
-                'Активных услуг пока нет — запись будет создана на 30 мин.',
+                l10n.noActiveServicesNotice,
                 style: SabtText.footnote.copyWith(color: c.textSecondary),
               ),
             )
@@ -314,7 +315,7 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
             children: [
               Expanded(
                 child: Text(
-                  'Время · $dayLabel',
+                  l10n.timeDayLabel(dayLabel),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: SabtText.footnoteMedium.copyWith(
@@ -358,7 +359,7 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
           const SizedBox(height: SabtSpace.l),
           if (_mode == BookingMode.standard) ...[
             Text(
-              'Контакт для записи',
+              l10n.contactForBooking,
               style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: 6),
@@ -367,7 +368,7 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               style: SabtText.input.copyWith(color: c.textPrimary),
-              decoration: const InputDecoration(hintText: 'Имя'),
+              decoration: InputDecoration(hintText: l10n.nameHint),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -416,7 +417,7 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
                 TextSpan(
                   style: SabtText.footnote.copyWith(color: c.textSecondary),
                   children: [
-                    const TextSpan(text: 'Быстрая запись сразу займёт слот '),
+                    TextSpan(text: l10n.quickBookingPrefix),
                     TextSpan(
                       text: _selectedTime,
                       style: SabtText.footnoteStrong.copyWith(
@@ -424,14 +425,14 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
                         fontFeatures: SabtText.tabular,
                       ),
                     ),
-                    const TextSpan(text: ' без ввода имени и телефона.'),
+                    TextSpan(text: l10n.quickBookingSuffix),
                   ],
                 ),
               ),
             ),
           const SizedBox(height: SabtSpace.l),
           Text(
-            'Комментарий (необязательно)',
+            l10n.commentOptionalLabel,
             style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: 6),
@@ -441,9 +442,7 @@ class _BookingSheetBodyState extends State<_BookingSheetBody> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _submit(),
             style: SabtText.input.copyWith(color: c.textPrimary),
-            decoration: const InputDecoration(
-              hintText: 'Например: просил напомнить за час',
-            ),
+            decoration: InputDecoration(hintText: l10n.commentHint),
           ),
           if (_error != null) ...[
             const SizedBox(height: SabtSpace.m),
@@ -472,6 +471,7 @@ class _ServiceSelectorField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final radius = BorderRadius.circular(SabtRadius.button);
 
     void handleTap() {
@@ -481,8 +481,11 @@ class _ServiceSelectorField extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label:
-          'Услуга: ${service.name}, ${formatTjs(service.priceTjs)}, ${service.durationMinutes} мин. Нажмите, чтобы выбрать другую',
+      label: l10n.servicePickerSemantics(
+        service.name,
+        formatTjs(service.priceTjs),
+        service.durationMinutes,
+      ),
       onTap: handleTap,
       excludeSemantics: true,
       child: Material(
@@ -519,7 +522,7 @@ class _ServiceSelectorField extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${formatTjs(service.priceTjs)} · ${service.durationMinutes} мин',
+                        '${formatTjs(service.priceTjs)} · ${service.durationMinutes} ${l10n.minUnit}',
                         style: SabtText.caption.copyWith(
                           color: c.textTertiary,
                           fontFeatures: SabtText.tabular,
@@ -564,6 +567,7 @@ class _ServicePickerSheetState extends State<_ServicePickerSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final showSearch = widget.services.length > 4;
     final normalized = _query.trim().toLowerCase();
     final filtered = normalized.isEmpty
@@ -573,7 +577,7 @@ class _ServicePickerSheetState extends State<_ServicePickerSheet> {
               .toList(growable: false);
 
     return SabtSheet(
-      title: 'Выберите услугу',
+      title: l10n.chooseServiceTitle,
       showDividers: false,
       circularCloseButton: true,
       child: Column(
@@ -586,7 +590,7 @@ class _ServicePickerSheetState extends State<_ServicePickerSheet> {
               onChanged: (value) => setState(() => _query = value),
               style: SabtText.input.copyWith(color: c.textPrimary),
               decoration: InputDecoration(
-                hintText: 'Поиск услуги',
+                hintText: l10n.searchServiceHint,
                 prefixIcon: Padding(
                   padding: const EdgeInsets.only(left: 14, right: 10),
                   child: Icon(AppIcons.search, size: 18, color: c.textTertiary),
@@ -609,7 +613,7 @@ class _ServicePickerSheetState extends State<_ServicePickerSheet> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 28),
               child: Text(
-                'По запросу «${_query.trim()}» услуг не найдено',
+                l10n.noServicesFoundQuery(_query.trim()),
                 textAlign: TextAlign.center,
                 style: SabtText.footnote.copyWith(color: c.textTertiary),
               ),
@@ -676,7 +680,7 @@ class _ServicePickerRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${service.durationMinutes} мин',
+                      '${service.durationMinutes} ${context.l10n.minUnit}',
                       style: SabtText.caption.copyWith(
                         color: c.textTertiary,
                         fontFeatures: SabtText.tabular,
@@ -733,6 +737,7 @@ class _PeriodTimeSlotsPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final slots = slotsByPeriod[selectedPeriod] ?? const <BookingTimeSlot>[];
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -742,10 +747,10 @@ class _PeriodTimeSlotsPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SabtSegmented<_DayPeriod>(
-          segments: const [
-            SabtSegment(_DayPeriod.morning, 'Утро'),
-            SabtSegment(_DayPeriod.day, 'День'),
-            SabtSegment(_DayPeriod.evening, 'Вечер'),
+          segments: [
+            SabtSegment(_DayPeriod.morning, l10n.periodMorning),
+            SabtSegment(_DayPeriod.day, l10n.periodDay),
+            SabtSegment(_DayPeriod.evening, l10n.periodEvening),
           ],
           value: selectedPeriod,
           onChanged: onPeriodChanged,
@@ -775,7 +780,7 @@ class _PeriodTimeSlotsPicker extends StatelessWidget {
                       border: Border.all(color: c.border),
                     ),
                     child: Text(
-                      'Свободных слотов нет',
+                      l10n.noSlotsInPeriod,
                       style: SabtText.footnote.copyWith(color: c.textTertiary),
                     ),
                   )
@@ -821,7 +826,7 @@ class _PeriodTimeSlotsPicker extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Пересекается с существующей записью',
+                  l10n.slotConflictWarning,
                   style: SabtText.caption.copyWith(color: c.warning),
                 ),
               ),
@@ -881,7 +886,7 @@ class _TimeSlotTile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: busy ? 'Время $time, занято' : 'Время $time',
+      label: context.l10n.timeSlotSemantics(time, busy: busy),
       onTap: onTap,
       excludeSemantics: true,
       child: AnimatedContainer(

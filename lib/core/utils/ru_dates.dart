@@ -1,6 +1,12 @@
-/// Русское форматирование дат для расписания и календаря (без зависимости от intl).
+import 'package:sabt/core/l10n/app_language.dart';
+
+/// Локализованное форматирование дат (русский и таджикский, без зависимости от intl).
 abstract final class RuDates {
   static const weekdaysShort = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  static const weekdaysShortTg = ['Дш', 'Сш', 'Чш', 'Пш', 'Ҷм', 'Шб', 'Як'];
+
+  static const weekdaysSingle = ['П', 'В', 'С', 'Ч', 'П', 'С', 'В'];
+  static const weekdaysSingleTg = ['Д', 'С', 'Ч', 'П', 'Ҷ', 'Ш', 'Я'];
 
   static const weekdaysFull = [
     'Понедельник',
@@ -10,6 +16,16 @@ abstract final class RuDates {
     'Пятница',
     'Суббота',
     'Воскресенье',
+  ];
+
+  static const weekdaysFullTg = [
+    'Душанбе',
+    'Сешанбе',
+    'Чоршанбе',
+    'Панҷшанбе',
+    'Ҷумъа',
+    'Шанбе',
+    'Якшанбе',
   ];
 
   static const monthsGenitive = [
@@ -27,6 +43,21 @@ abstract final class RuDates {
     'декабря',
   ];
 
+  static const monthsGenitiveTg = [
+    'январ',
+    'феврал',
+    'март',
+    'апрел',
+    'май',
+    'июн',
+    'июл',
+    'август',
+    'сентябр',
+    'октябр',
+    'ноябр',
+    'декабр',
+  ];
+
   static const monthsNominative = [
     'Январь',
     'Февраль',
@@ -40,6 +71,21 @@ abstract final class RuDates {
     'Октябрь',
     'Ноябрь',
     'Декабрь',
+  ];
+
+  static const monthsNominativeTg = [
+    'Январ',
+    'Феврал',
+    'Март',
+    'Апрел',
+    'Май',
+    'Июн',
+    'Июл',
+    'Август',
+    'Сентябр',
+    'Октябр',
+    'Ноябр',
+    'Декабр',
   ];
 
   static const monthsShort = [
@@ -56,6 +102,33 @@ abstract final class RuDates {
     'ноя',
     'дек',
   ];
+
+  static const monthsShortTg = [
+    'янв',
+    'фев',
+    'мар',
+    'апр',
+    'май',
+    'июн',
+    'июл',
+    'авг',
+    'сен',
+    'окт',
+    'ноя',
+    'дек',
+  ];
+
+  static List<String> weekdaysShortFor(AppLanguage lang) =>
+      lang.isTajik ? weekdaysShortTg : weekdaysShort;
+
+  static List<String> weekdaysSingleFor(AppLanguage lang) =>
+      lang.isTajik ? weekdaysSingleTg : weekdaysSingle;
+
+  static List<String> weekdaysFullFor(AppLanguage lang) =>
+      lang.isTajik ? weekdaysFullTg : weekdaysFull;
+
+  static List<String> monthsNominativeFor(AppLanguage lang) =>
+      lang.isTajik ? monthsNominativeTg : monthsNominative;
 
   static DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -80,25 +153,31 @@ abstract final class RuDates {
     return DateTime(y, m, d);
   }
 
-  static String weekdayShort(DateTime d) => weekdaysShort[d.weekday - 1];
+  static String weekdayShort(DateTime d, {AppLanguage lang = AppLanguage.ru}) =>
+      weekdaysShortFor(lang)[d.weekday - 1];
 
-  static String weekdayFull(DateTime d) => weekdaysFull[d.weekday - 1];
+  static String weekdayFull(DateTime d, {AppLanguage lang = AppLanguage.ru}) =>
+      weekdaysFullFor(lang)[d.weekday - 1];
 
-  /// «3 декабря».
-  static String dayMonth(DateTime d) =>
-      '${d.day} ${monthsGenitive[d.month - 1]}';
+  /// «3 декабря» / «3 декабр».
+  static String dayMonth(DateTime d, {AppLanguage lang = AppLanguage.ru}) =>
+      '${d.day} ${(lang.isTajik ? monthsGenitiveTg : monthsGenitive)[d.month - 1]}';
 
   /// «3 дек».
-  static String dayMonthShort(DateTime d) =>
-      '${d.day} ${monthsShort[d.month - 1]}';
+  static String dayMonthShort(
+    DateTime d, {
+    AppLanguage lang = AppLanguage.ru,
+  }) => '${d.day} ${(lang.isTajik ? monthsShortTg : monthsShort)[d.month - 1]}';
 
-  /// «Чт, 3 декабря».
-  static String weekdayDayMonth(DateTime d) =>
-      '${weekdayShort(d)}, ${dayMonth(d)}';
+  /// «Чт, 3 декабря» / «Пш, 3 декабр».
+  static String weekdayDayMonth(
+    DateTime d, {
+    AppLanguage lang = AppLanguage.ru,
+  }) => '${weekdayShort(d, lang: lang)}, ${dayMonth(d, lang: lang)}';
 
-  /// «Декабрь 2026».
-  static String monthYear(DateTime d) =>
-      '${monthsNominative[d.month - 1]} ${d.year}';
+  /// «Декабрь 2026» / «Декабр 2026».
+  static String monthYear(DateTime d, {AppLanguage lang = AppLanguage.ru}) =>
+      '${monthsNominativeFor(lang)[d.month - 1]} ${d.year}';
 
   /// Склонение существительных: `plural(5, 'запись', 'записи', 'записей')`.
   static String plural(int n, String one, String few, String many) {

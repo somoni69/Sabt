@@ -197,9 +197,12 @@ class _DayCell extends StatelessWidget {
       domColor = isDayOff ? c.textDisabled : c.textPrimary;
     }
 
+    final lang = context.lang;
+    final l10n = context.l10n;
+    final dayLabel = day.labelFor(lang);
     final semanticLabel = selected
-        ? '${day.label}, выбранный день. Нажмите, чтобы открыть календарь'
-        : day.label;
+        ? l10n.selectedDayCalendarSemantics(dayLabel)
+        : dayLabel;
 
     return Semantics(
       button: true,
@@ -229,7 +232,7 @@ class _DayCell extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  day.dow,
+                  day.dowFor(lang),
                   maxLines: 1,
                   style: SabtText.microMedium.copyWith(color: dowColor),
                 ),

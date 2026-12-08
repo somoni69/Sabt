@@ -1,15 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sabt/core/network/api_error.dart';
 import 'package:sabt/core/utils/tj_phone.dart';
 import 'package:sabt/ui/features/auth/auth_controller.dart';
+import 'package:sabt/ui/features/auth/ui/widgets/sabt_auth_shell.dart';
 import 'package:sabt/ui/features/auth/ui/widgets/sabt_phone_field.dart';
 import 'package:sabt/ui/features/auth/ui/widgets/sabt_pin_input.dart';
 import 'package:sabt/ui/features/profile/ui/widgets/privacy_policy_sheet.dart';
 import 'package:sabt/ui/kit/kit.dart';
 
-/// Простая 2-шаговая регистрация с подтверждением номера по SMS (без AI и анкет).
+/// Простая 2-шаговая регистрация с подтверждением номера по SMS (Вариант A).
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key, required this.authController});
 
@@ -19,12 +21,17 @@ class RegisterScreen extends StatefulWidget {
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends State<RegisterScreen> {
+class _RegisterScreenState extends State<RegisterScreen>
+    with SingleTickerProviderStateMixin {
+  static const _easeOut = Cubic(0.23, 1, 0.32, 1);
+
   final _nameController = TextEditingController();
   final _companyController = TextEditingController();
   final _phoneController = TextEditingController();
   final _otpController = TextEditingController();
   final _otpFocus = FocusNode();
+
+  late final AnimationController _shakeController;
 
   int _step = 1;
   bool _loading = false;
@@ -37,14 +44,47 @@ class _RegisterScreenState extends State<RegisterScreen> {
   int _countdown = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _shakeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+  }
+
+  @override
   void dispose() {
     _resendTimer?.cancel();
+    _shakeController.dispose();
     _nameController.dispose();
     _companyController.dispose();
     _phoneController.dispose();
     _otpController.dispose();
     _otpFocus.dispose();
     super.dispose();
+  }
+
+  void _triggerErrorFeedback() {
+    HapticFeedback.lightImpact();
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      _shakeController.forward(from: 0);
+    }
+  }
+
+  void _goBackToStep1() {
+    if (_loading) return;
+    setState(() {
+      _step = 1;
+      _error = null;
+    });
+  }
+
+  void _handleBack() {
+    if (_step == 2 && !_loading) {
+      _goBackToStep1();
+    } else {
+      Navigator.of(context).maybePop();
+    }
   }
 
   void _startCountdown() {
@@ -70,12 +110,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final company = _companyController.text.trim();
     final e164 = TjPhone.e164(_phoneController.text);
 
+    final l10n = context.l10n;
     String? nErr;
     String? cErr;
     String? pErr;
-    if (name.isEmpty) nErr = 'Введите ваше имя';
-    if (company.isEmpty) cErr = 'Введите название студии или бизнеса';
-    if (e164 == null) pErr = 'Введите 9 цифр номера после +992';
+    if (name.isEmpty) nErr = l10n.errEnterName;
+    if (company.isEmpty) cErr = l10n.errEnterCompany;
+    if (e164 == null) pErr = l10n.errPhone9Digits;
 
     if (nErr != null || cErr != null || pErr != null) {
       setState(() {
@@ -84,6 +125,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _phoneError = pErr;
         _error = null;
       });
+      _triggerErrorFeedback();
       return;
     }
 
@@ -110,6 +152,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _phoneError = err.fieldError('phone');
         _error = _phoneError == null ? err.message : null;
       });
+      _triggerErrorFeedback();
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -137,6 +180,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } on ApiError catch (err) {
       if (!mounted) return;
       setState(() => _error = err.message);
+      _triggerErrorFeedback();
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -145,136 +189,122 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
     final prettyPhone = TjPhone.pretty(_phoneController.text);
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final switchDuration = reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
 
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
-        backgroundColor: c.bg,
-        appBar: AppBar(
-          backgroundColor: c.bg,
-          automaticallyImplyLeading: false,
-          leadingWidth: 64,
-          leading: Padding(
-            padding: const EdgeInsets.only(left: SabtSpace.m),
-            child: Center(
-              child: SabtIconButton(
-                tooltip: 'Назад',
-                icon: AppIcons.chevronLeft,
-                onPressed: () {
-                  if (_step == 2 && !_loading) {
-                    setState(() {
-                      _step = 1;
-                      _error = null;
-                    });
-                  } else {
-                    Navigator.of(context).maybePop();
-                  }
-                },
-              ),
-            ),
-          ),
+    return PopScope(
+      canPop: _step == 1,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _step == 2 && !_loading) {
+          _goBackToStep1();
+        }
+      },
+      child: SabtAuthShell(
+        header: SabtAuthStepHeader(
+          step: _step,
+          totalSteps: 2,
+          title: _step == 1 ? l10n.registerTitle : l10n.smsCodeTitle,
+          subtitle: _step == 1 ? l10n.registerSubtitle : l10n.smsCodeSubtitle,
+          onBack: _handleBack,
         ),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(
-              SabtSpace.xl,
-              SabtSpace.s,
-              SabtSpace.xl,
-              SabtSpace.xxl,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: _step == 1
-                    ? _buildDetailsStep(c)
-                    : _buildOtpStep(c, prettyPhone),
-              ),
-            ),
+        body: AnimatedSwitcher(
+          duration: switchDuration,
+          switchInCurve: _easeOut,
+          layoutBuilder: (currentChild, previousChildren) => Stack(
+            alignment: Alignment.topCenter,
+            children: [...previousChildren, ?currentChild],
           ),
+          child: _step == 1
+              ? _buildDetailsBody(c, l10n)
+              : _buildOtpBody(c, l10n, prettyPhone),
+        ),
+        footer: AnimatedSwitcher(
+          duration: switchDuration,
+          switchInCurve: _easeOut,
+          child: _step == 1
+              ? _buildDetailsFooter(c, l10n)
+              : _buildOtpFooter(c, l10n),
         ),
       ),
     );
   }
 
-  Widget _buildDetailsStep(SabtColors c) {
+  Widget _buildDetailsBody(SabtColors c, AppStrings l10n) {
+    return SabtAuthShake(
+      key: const ValueKey('register-step-1-body'),
+      controller: _shakeController,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.yourNameLabel,
+            style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _nameController,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            onChanged: (_) {
+              if (_nameError != null) setState(() => _nameError = null);
+            },
+            style: SabtText.input.copyWith(color: c.textPrimary),
+            decoration: InputDecoration(
+              hintText: l10n.yourNameHint,
+              errorText: _nameError,
+            ),
+          ),
+          const SizedBox(height: SabtSpace.m),
+          Text(
+            l10n.companyNameLabel,
+            style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _companyController,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.next,
+            onChanged: (_) {
+              if (_companyError != null) setState(() => _companyError = null);
+            },
+            style: SabtText.input.copyWith(color: c.textPrimary),
+            decoration: InputDecoration(
+              hintText: l10n.companyNameHint,
+              errorText: _companyError,
+            ),
+          ),
+          const SizedBox(height: SabtSpace.m),
+          SabtPhoneField(
+            controller: _phoneController,
+            errorText: _phoneError,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _sendOtp(),
+            onChanged: (_) {
+              if (_phoneError != null || _error != null) {
+                setState(() {
+                  _phoneError = null;
+                  _error = null;
+                });
+              }
+            },
+          ),
+          SabtAuthErrorBanner(message: _error),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailsFooter(SabtColors c, AppStrings l10n) {
     return Column(
+      key: const ValueKey('register-step-1-footer'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Быстрая регистрация',
-            style: SabtText.title1.copyWith(color: c.textPrimary),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Шаг 1 из 2 · Подтвердим номер через SMS и сразу создадим кабинет.',
-          style: SabtText.footnote.copyWith(color: c.textTertiary),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'Ваше имя',
-          style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _nameController,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          onChanged: (_) {
-            if (_nameError != null) setState(() => _nameError = null);
-          },
-          style: SabtText.input.copyWith(color: c.textPrimary),
-          decoration: InputDecoration(
-            hintText: 'Например: Далер',
-            errorText: _nameError,
-          ),
-        ),
-        const SizedBox(height: SabtSpace.m),
-        Text(
-          'Название студии или бизнеса',
-          style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _companyController,
-          textCapitalization: TextCapitalization.sentences,
-          textInputAction: TextInputAction.next,
-          onChanged: (_) {
-            if (_companyError != null) setState(() => _companyError = null);
-          },
-          style: SabtText.input.copyWith(color: c.textPrimary),
-          decoration: InputDecoration(
-            hintText: 'Например: Барбершоп «Нур»',
-            errorText: _companyError,
-          ),
-        ),
-        const SizedBox(height: SabtSpace.m),
-        SabtPhoneField(
-          controller: _phoneController,
-          errorText: _phoneError,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _sendOtp(),
-          onChanged: (_) {
-            if (_phoneError != null || _error != null) {
-              setState(() {
-                _phoneError = null;
-                _error = null;
-              });
-            }
-          },
-        ),
-        if (_error != null) ...[
-          const SizedBox(height: SabtSpace.m),
-          _ErrorBanner(message: _error!),
-        ],
-        const SizedBox(height: SabtSpace.xxl),
         SabtButton(
-          label: 'Получить SMS-код',
+          label: l10n.getSmsCodeButton,
           expand: true,
           loading: _loading,
           onPressed: _sendOtp,
@@ -285,14 +315,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
             onTap: () => showPrivacyPolicySheet(context),
             borderRadius: BorderRadius.circular(SabtRadius.buttonSmall),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Text.rich(
                 TextSpan(
-                  text: 'Регистрируясь, вы соглашаетесь с ',
+                  text: l10n.registerPrivacyPrefix,
                   style: SabtText.caption.copyWith(color: c.textTertiary),
                   children: [
                     TextSpan(
-                      text: 'Политикой конфиденциальности',
+                      text: l10n.privacyPolicyLink,
                       style: SabtText.captionStrong.copyWith(
                         color: c.primaryText,
                       ),
@@ -308,44 +338,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _buildOtpStep(SabtColors c, String prettyPhone) {
+  Widget _buildOtpBody(SabtColors c, AppStrings l10n, String prettyPhone) {
     return Column(
+      key: const ValueKey('register-step-2-body'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Код из SMS',
-            style: SabtText.title1.copyWith(color: c.textPrimary),
+        SabtAuthPhoneChip(
+          prettyPhone: prettyPhone,
+          onEdit: _loading ? null : _goBackToStep1,
+        ),
+        const SizedBox(height: SabtSpace.xl),
+        SabtAuthShake(
+          controller: _shakeController,
+          child: SabtPinInput(
+            controller: _otpController,
+            focusNode: _otpFocus,
+            isVerifying: _loading,
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onCompleted: _confirmOtp,
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          'Шаг 2 из 2 · Отправили 4-значный код на номер',
-          style: SabtText.footnote.copyWith(color: c.textTertiary),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          prettyPhone,
-          style: SabtText.bodyStrong.copyWith(
-            color: c.textPrimary,
-            fontFeatures: SabtText.tabular,
-          ),
-        ),
-        const SizedBox(height: 28),
-        SabtPinInput(
-          controller: _otpController,
-          focusNode: _otpFocus,
-          isVerifying: _loading,
-          onChanged: (_) {
-            if (_error != null) setState(() => _error = null);
-          },
-          onCompleted: _confirmOtp,
-        ),
-        if (_error != null) ...[
-          const SizedBox(height: SabtSpace.l),
-          _ErrorBanner(message: _error!),
-        ],
+        SabtAuthErrorBanner(message: _error),
         const SizedBox(height: SabtSpace.l),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -355,13 +370,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
             border: Border.all(color: c.border),
           ),
           child: Text(
-            'После подтверждения мы сразу откроем кабинет, а пароль для повторных входов придёт в SMS.',
+            l10n.registerOtpInfo,
             style: SabtText.footnote.copyWith(color: c.textSecondary),
           ),
         ),
-        const SizedBox(height: SabtSpace.xl),
+      ],
+    );
+  }
+
+  Widget _buildOtpFooter(SabtColors c, AppStrings l10n) {
+    return Column(
+      key: const ValueKey('register-step-2-footer'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         SabtButton(
-          label: 'Подтвердить и войти',
+          label: l10n.confirmAndLogin,
           expand: true,
           loading: _loading,
           onPressed: () => _confirmOtp(_otpController.text),
@@ -369,7 +392,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         const SizedBox(height: SabtSpace.m),
         if (_countdown == 0)
           SabtButton(
-            label: 'Отправить код ещё раз',
+            label: l10n.resendCodeButton,
             variant: SabtButtonVariant.secondary,
             expand: true,
             onPressed: _loading ? null : _sendOtp,
@@ -377,9 +400,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         else
           Center(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: 10),
               child: Text(
-                'Повторная отправка через $_countdown сек.',
+                l10n.resendCountdown(_countdown),
                 style: SabtText.footnote.copyWith(
                   color: c.textTertiary,
                   fontFeatures: SabtText.tabular,
@@ -388,37 +411,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: c.dangerBg,
-        borderRadius: BorderRadius.circular(SabtRadius.button),
-      ),
-      child: Row(
-        children: [
-          Icon(AppIcons.warning, size: 18, color: c.dangerAccent),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: SabtText.footnoteMedium.copyWith(color: c.danger),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

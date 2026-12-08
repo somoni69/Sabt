@@ -19,36 +19,37 @@ class _PrivacyPolicySheetBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final l10n = context.l10n;
 
     return SabtSheet(
-      title: 'Политика конфиденциальности',
+      title: l10n.privacyPolicyTitle,
       footer: SabtButton(
-        label: 'Понятно',
+        label: l10n.okGotIt,
         expand: true,
         onPressed: () => Navigator.of(context).pop(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _PolicyPoint(
+          _PolicyPoint(
             icon: AppIcons.profile,
             tone: SabtIconTone.violet,
-            title: 'Какие данные используются',
-            body: 'Имя, номер телефона и рабочие данные студии используются только для входа в кабинет и управления записями клиентов.',
+            title: l10n.privacyPoint1Title,
+            body: l10n.privacyPoint1Body,
           ),
           const SizedBox(height: 10),
-          const _PolicyPoint(
+          _PolicyPoint(
             icon: AppIcons.securitySafe,
             tone: SabtIconTone.emerald,
-            title: 'Без рекламы и трекинга',
-            body: 'Sabt не отслеживает действия в других приложениях и не передаёт персональные данные рекламным сетям.',
+            title: l10n.privacyPoint2Title,
+            body: l10n.privacyPoint2Body,
           ),
           const SizedBox(height: 10),
-          const _PolicyPoint(
+          _PolicyPoint(
             icon: AppIcons.devices,
             tone: SabtIconTone.indigo,
-            title: 'Управление и удаление',
-            body: 'Вы можете изменить профиль, завершить активные сессии или удалить аккаунт в любое время в разделе «Профиль».',
+            title: l10n.privacyPoint3Title,
+            body: l10n.privacyPoint3Body,
           ),
           const SizedBox(height: SabtSpace.l),
           Container(
@@ -62,7 +63,7 @@ class _PrivacyPolicySheetBody extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Полная версия документа',
+                  l10n.fullPolicyTitle,
                   style: SabtText.footnoteMedium.copyWith(
                     color: c.textSecondary,
                   ),
@@ -74,7 +75,7 @@ class _PrivacyPolicySheetBody extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 SabtButton(
-                  label: 'Скопировать ссылку',
+                  label: l10n.copyLinkButton,
                   variant: SabtButtonVariant.tint,
                   size: SabtButtonSize.small,
                   icon: AppIcons.copy,
@@ -84,7 +85,7 @@ class _PrivacyPolicySheetBody extends StatelessWidget {
                       const ClipboardData(text: sabtPrivacyPolicyUrl),
                     );
                     if (!context.mounted) return;
-                    SabtToast.show(context, 'Ссылка скопирована');
+                    SabtToast.show(context, context.l10n.linkCopied);
                   },
                 ),
               ],
