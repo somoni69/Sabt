@@ -30,6 +30,7 @@ flutter:
   assets:
     - .env
     - assets/logo/
+    - assets/flags/
 
   fonts:
     - family: Golos Text

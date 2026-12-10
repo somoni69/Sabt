@@ -267,6 +267,11 @@ class _ProfileHeaderCard extends StatelessWidget {
                     width: 56,
                     height: 56,
                     fit: BoxFit.cover,
+                    // Декодируем под размер кружка (×2 запас по ширине),
+                    // а не в полном разрешении фото.
+                    cacheWidth:
+                        (56 * MediaQuery.devicePixelRatioOf(context) * 2)
+                            .round(),
                     errorBuilder: (_, _, _) => initials,
                   )
                 : initials,

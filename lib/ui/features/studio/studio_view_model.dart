@@ -35,10 +35,27 @@ class StudioViewModel extends ChangeNotifier {
 
   // --- Расписание ---
   List<MasterTimetable> _masters = const [];
+  // День, к которому относятся `_masters`: пока выбранный день не загружен,
+  // записи прошлого дня не показываем (вместо них — заглушка загрузки).
+  String? _mastersDayKey;
   String? _selectedMasterId;
   bool _isLoadingDay = false;
   String? _dayError;
   int _dayRequestToken = 0;
+
+  /// Кэш расписаний по дням (stale-while-revalidate): переключение на уже
+  /// загруженный день показывает данные мгновенно, а обновление идёт в фоне.
+  final Map<String, List<MasterTimetable>> _dayCache =
+      <String, List<MasterTimetable>>{};
+  final Set<String> _prefetchingDays = <String>{};
+  int _dayCacheGeneration = 0;
+  static const int _dayCacheLimit = 31;
+
+  // Мемоизация свободных окон выбранного дня (пересчёт только при смене данных).
+  List<String>? _freeSlotsMemo;
+  MasterTimetable? _freeSlotsMemoMaster;
+  List<WorkDay>? _freeSlotsMemoSchedule;
+  DateTime? _freeSlotsMemoDate;
 
   // --- Счётчики записей по датам (точки и бейдж) ---
   final Map<String, int> _dayCounts = <String, int>{};
@@ -69,6 +86,11 @@ class StudioViewModel extends ChangeNotifier {
   // --- Уведомления ---
   Map<String, int> _unreadNotificationCounts = const {};
 
+  /// Первая страница ленты уведомлений: подгружается заранее, чтобы экран
+  /// «Уведомления» открывался сразу с данными, а не со скелетоном.
+  NotificationsPage? _notificationsFirstPage;
+  int _notificationsGeneration = 0;
+
   // Getters
   StudioProfile get profile => _profile;
   bool get canManageCompany => _canManageCompany;
@@ -78,6 +100,8 @@ class StudioViewModel extends ChangeNotifier {
   ScheduleFilter get statusFilter => _statusFilter;
   int get unreadNotificationsCount =>
       _unreadNotificationCounts[NotificationItem.recordsCategory] ?? 0;
+  NotificationsPage? get cachedNotificationsFirstPage =>
+      _notificationsFirstPage;
   Map<String, int> get unreadNotificationsByCategory =>
       UnmodifiableMapView(_unreadNotificationCounts);
 
@@ -115,8 +139,12 @@ class StudioViewModel extends ChangeNotifier {
     isToday: RuDates.isSameDay(_selectedDate, _todayDate),
   );
 
-  List<Appointment> get selectedDayAppointments =>
-      selectedMaster?.appointments ?? const [];
+  /// Загружены ли записи именно для выбранного дня.
+  bool get isSelectedDayLoaded => _mastersDayKey == selectedDayKey;
+
+  List<Appointment> get selectedDayAppointments => isSelectedDayLoaded
+      ? (selectedMaster?.appointments ?? const [])
+      : const [];
 
   List<Appointment> get filteredAppointments {
     final dayItems = selectedDayAppointments;
@@ -141,7 +169,25 @@ class StudioViewModel extends ChangeNotifier {
 
   /// Свободные окна активного мастера на выбранный день из его реального графика и записей.
   List<String> get selectedDayFreeSlots {
+    if (!isSelectedDayLoaded) return const [];
+    final master = selectedMaster;
     final schedule = _effectiveSchedule;
+    final memo = _freeSlotsMemo;
+    if (memo != null &&
+        identical(master, _freeSlotsMemoMaster) &&
+        identical(schedule, _freeSlotsMemoSchedule) &&
+        _freeSlotsMemoDate == _selectedDate) {
+      return memo;
+    }
+    final slots = List<String>.unmodifiable(_computeFreeSlots(schedule));
+    _freeSlotsMemo = slots;
+    _freeSlotsMemoMaster = master;
+    _freeSlotsMemoSchedule = schedule;
+    _freeSlotsMemoDate = _selectedDate;
+    return slots;
+  }
+
+  List<String> _computeFreeSlots(List<WorkDay> schedule) {
     if (schedule.isEmpty) return const [];
     final idx = _selectedDate.weekday - 1;
     if (idx < 0 || idx >= schedule.length) return const [];
@@ -352,16 +398,38 @@ class StudioViewModel extends ChangeNotifier {
     }
   }
 
+  void _invalidateDayCache() {
+    _dayCache.clear();
+    _prefetchingDays.clear();
+    _dayCacheGeneration++;
+  }
+
+  /// После изменения записи ждём только обновления дня (его видит пользователь),
+  /// а точки ленты и аналитику обновляем в фоне — так шторка закрывается быстрее.
+  Future<void> _refreshAfterAppointmentChange() async {
+    unawaited(loadStripCounts());
+    unawaited(_refreshAnalyticsSilently());
+    await loadSelectedDay();
+  }
+
+  Future<void> _refreshAnalyticsSilently() {
+    // Кэш другого периода устарел — при переключении он загрузится заново.
+    _analyticsCache.removeWhere((period, _) => period != _analyticsPeriod);
+    return loadAnalytics(silent: true);
+  }
+
   void _clearAll() {
     _currentUserId = null;
     _canManageCompany = false;
     _profile = StudioProfile.empty;
     _statusFilter = ScheduleFilter.free;
     _masters = const [];
+    _mastersDayKey = null;
     _selectedMasterId = null;
     _isLoadingDay = false;
     _dayError = null;
     _dayCounts.clear();
+    _invalidateDayCache();
     _analyticsPeriod = AnalyticsPeriod.week;
     _analyticsCache.clear();
     _analyticsRequestToken++;
@@ -380,70 +448,138 @@ class StudioViewModel extends ChangeNotifier {
     _isSavingSchedule = false;
     _scheduleError = null;
     _unreadNotificationCounts = const {};
+    _notificationsFirstPage = null;
+    _notificationsGeneration++;
     _safeNotify();
   }
 
   Future<void> refreshAll() async {
     if (_currentUserId == null) return;
+    // Счётчики ленты грузим параллельно с днём, предполагая мастера заранее;
+    // если после загрузки дня мастер окажется другим — перезапрашиваем.
+    final predictedMasterId = _selectedMasterId ?? _currentUserId;
     await Future.wait([
-      loadSelectedDay().then((_) => loadStripCounts()),
+      loadSelectedDay().then((_) {
+        if (_selectedMasterId != predictedMasterId) return loadStripCounts();
+      }),
+      _loadStripCountsFor(predictedMasterId),
       loadWeeklyAnalytics(),
       loadServices(),
       loadWorkSchedule(),
       loadUnreadNotificationsCount(),
+      prefetchNotifications(),
     ]);
   }
 
-  Future<void> loadSelectedDay() async {
+  void _applyMasters(List<MasterTimetable> list, String dayKey) {
+    _masters = list;
+    _mastersDayKey = dayKey;
+    if (_selectedMasterId == null ||
+        !_masters.any((m) => m.id == _selectedMasterId)) {
+      _selectedMasterId = _masters.any((m) => m.id == _currentUserId)
+          ? _currentUserId
+          : (_masters.isNotEmpty ? _masters.first.id : null);
+    }
+  }
+
+  void _storeDay(String dayKey, List<MasterTimetable> list) {
+    _dayCache.remove(dayKey);
+    _dayCache[dayKey] = list;
+    while (_dayCache.length > _dayCacheLimit) {
+      _dayCache.remove(_dayCache.keys.first);
+    }
+  }
+
+  /// Загружает выбранный день. При [silent] данные уже показаны из кэша,
+  /// поэтому индикатор загрузки и ошибка не трогаются — только тихое обновление.
+  Future<void> loadSelectedDay({bool silent = false}) async {
     if (_currentUserId == null) return;
     final token = ++_dayRequestToken;
-    _isLoadingDay = true;
-    _dayError = null;
-    _safeNotify();
+    final date = _selectedDate;
+    final dayKey = RuDates.key(date);
+    if (!silent) {
+      _isLoadingDay = true;
+      _dayError = null;
+      _safeNotify();
+    }
 
+    var loaded = false;
     try {
-      final list = await _repository.fetchDayTimetable(_selectedDate);
-      if (token != _dayRequestToken || _disposed) return;
-      _masters = list;
-      if (_selectedMasterId == null ||
-          !_masters.any((m) => m.id == _selectedMasterId)) {
-        _selectedMasterId = _masters.any((m) => m.id == _currentUserId)
-            ? _currentUserId
-            : (_masters.isNotEmpty ? _masters.first.id : null);
-      }
-      _dayCounts[selectedDayKey] = selectedDayAppointments
+      final list = await _repository.fetchDayTimetable(date);
+      if (_disposed) return;
+      _storeDay(dayKey, list);
+      if (token != _dayRequestToken) return;
+      _applyMasters(list, dayKey);
+      _dayError = null;
+      _dayCounts[dayKey] = selectedDayAppointments
           .where((a) => a.status != AppointmentStatus.cancelled)
           .length;
+      loaded = true;
     } on ApiError catch (err) {
       if (token != _dayRequestToken || _disposed) return;
-      _dayError = err.message;
+      if (!silent) _dayError = err.message;
     } finally {
       if (token == _dayRequestToken && !_disposed) {
         _isLoadingDay = false;
         _safeNotify();
       }
     }
+    if (loaded) _prefetchNeighbours(date);
   }
 
-  Future<void> loadStripCounts() async {
+  /// Тихо подгружает соседние дни в кэш, чтобы переход на них был мгновенным.
+  void _prefetchNeighbours(DateTime date) {
+    for (final offset in const [1, -1]) {
+      unawaited(_prefetchDay(date.add(Duration(days: offset))));
+    }
+  }
+
+  Future<void> _prefetchDay(DateTime date) async {
+    final dayKey = RuDates.key(date);
+    if (_dayCache.containsKey(dayKey) || !_prefetchingDays.add(dayKey)) return;
+    final generation = _dayCacheGeneration;
+    try {
+      final list = await _repository.fetchDayTimetable(date);
+      if (_disposed || generation != _dayCacheGeneration) return;
+      if (!_dayCache.containsKey(dayKey)) _storeDay(dayKey, list);
+    } catch (_) {
+      // Предзагрузка необязательна: при ошибке день загрузится при выборе.
+    } finally {
+      _prefetchingDays.remove(dayKey);
+    }
+  }
+
+  Future<void> loadStripCounts() => _loadStripCountsFor(_selectedMasterId);
+
+  Future<void> _loadStripCountsFor(String? employeeId) async {
     if (_currentUserId == null) return;
     final from = _stripStartDate;
     final to = _stripStartDate.add(const Duration(days: stripDayCount - 1));
-    await loadCountsForRange(from: from, to: to);
+    await _loadCounts(from: from, to: to, employeeId: employeeId);
   }
 
   Future<void> loadCountsForRange({
     required DateTime from,
     required DateTime to,
+  }) => _loadCounts(from: from, to: to, employeeId: _selectedMasterId);
+
+  Future<void> _loadCounts({
+    required DateTime from,
+    required DateTime to,
+    required String? employeeId,
   }) async {
     if (_currentUserId == null) return;
     try {
       final counts = await _repository.fetchAppointmentCounts(
         from: from,
         to: to,
-        employeeId: _selectedMasterId,
+        employeeId: employeeId,
       );
       if (_disposed) return;
+      // Ответ для другого мастера (сменился, пока шёл запрос) не применяем.
+      // Пока мастер ещё не определён (`null`), принимаем предсказанный ответ.
+      final current = _selectedMasterId;
+      if (current != null && employeeId != current) return;
       // Обнуляем диапазон, чтобы удалённые записи не оставляли старые точки.
       var cursor = RuDates.dateOnly(from);
       final end = RuDates.dateOnly(to);
@@ -610,9 +746,14 @@ class StudioViewModel extends ChangeNotifier {
     if (outOfRange) {
       _stripStartDate = normalized.subtract(const Duration(days: 2));
     }
+    final cached = _dayCache[RuDates.key(normalized)];
+    if (cached != null) {
+      _applyMasters(cached, RuDates.key(normalized));
+      _dayError = null;
+    }
     _safeNotify();
 
-    unawaited(loadSelectedDay());
+    unawaited(loadSelectedDay(silent: cached != null));
     if (outOfRange) {
       unawaited(loadStripCounts());
     }
@@ -659,11 +800,7 @@ class StudioViewModel extends ChangeNotifier {
     );
 
     _statusFilter = ScheduleFilter.all;
-    await Future.wait([
-      loadSelectedDay(),
-      loadStripCounts(),
-      loadWeeklyAnalytics(),
-    ]);
+    await _refreshAfterAppointmentChange();
   }
 
   Future<void> updateAppointmentStatus(
@@ -674,20 +811,12 @@ class StudioViewModel extends ChangeNotifier {
       appointmentId: id,
       status: status,
     );
-    await Future.wait([
-      loadSelectedDay(),
-      loadStripCounts(),
-      loadWeeklyAnalytics(),
-    ]);
+    await _refreshAfterAppointmentChange();
   }
 
   Future<void> deleteAppointment(String id) async {
     await _repository.deleteAppointment(id);
-    await Future.wait([
-      loadSelectedDay(),
-      loadStripCounts(),
-      loadWeeklyAnalytics(),
-    ]);
+    await _refreshAfterAppointmentChange();
   }
 
   Future<void> toggleServiceActive(String serviceId) async {
@@ -906,6 +1035,8 @@ class StudioViewModel extends ChangeNotifier {
       );
       _employeeDetails = details.copyWith(workDays: nextDays);
       _workSchedule = nextDays;
+      // График входит в расписание каждого дня — кэш дней больше не актуален.
+      _invalidateDayCache();
       unawaited(loadSelectedDay());
     } finally {
       _isSavingSchedule = false;
@@ -929,18 +1060,46 @@ class StudioViewModel extends ChangeNotifier {
     int page = 1,
     String? category = NotificationItem.recordsCategory,
   }) async {
+    final generation = _notificationsGeneration;
     final result = await _repository.fetchNotifications(
       page: page,
       category: category,
     );
     if (category != NotificationItem.recordsCategory) return result;
-    return NotificationsPage(
+    final filtered = NotificationsPage(
       items: result.items
           .where((item) => item.isRecordNotification)
           .toList(growable: false),
       currentPage: result.currentPage,
       lastPage: result.lastPage,
       total: result.total,
+    );
+    if (page == 1 && !_disposed && generation == _notificationsGeneration) {
+      _notificationsFirstPage = filtered;
+    }
+    return filtered;
+  }
+
+  /// Тихо подгружает первую страницу ленты в кэш (ошибки не мешают UI).
+  Future<void> prefetchNotifications() async {
+    if (_currentUserId == null) return;
+    try {
+      await fetchNotifications();
+    } catch (_) {
+      // Экран уведомлений сам загрузит ленту при открытии.
+    }
+  }
+
+  void _markCachedNotifications(bool Function(NotificationItem) test) {
+    final cached = _notificationsFirstPage;
+    if (cached == null) return;
+    _notificationsFirstPage = NotificationsPage(
+      items: [
+        for (final item in cached.items) test(item) ? item.markedRead() : item,
+      ],
+      currentPage: cached.currentPage,
+      lastPage: cached.lastPage,
+      total: cached.total,
     );
   }
 
@@ -951,6 +1110,7 @@ class StudioViewModel extends ChangeNotifier {
     final cat = item.category ?? NotificationItem.recordsCategory;
     if ((next[cat] ?? 0) > 0) next[cat] = next[cat]! - 1;
     _unreadNotificationCounts = next;
+    _markCachedNotifications((n) => n.id == item.id);
     _safeNotify();
 
     try {
@@ -966,6 +1126,7 @@ class StudioViewModel extends ChangeNotifier {
       'all': 0,
       NotificationItem.recordsCategory: 0,
     };
+    _markCachedNotifications((_) => true);
     _safeNotify();
     try {
       await _repository.markAllNotificationsRead();

@@ -114,7 +114,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                 final m = masters[index];
                                 return SabtChip(
                                   label: m.name.split(' ').first,
-                                  count: m.appointments.length,
+                                  count: vm.isSelectedDayLoaded
+                                      ? m.appointments.length
+                                      : null,
                                   selected: m.id == selectedMasterId,
                                   onTap: () => vm.selectMaster(m.id),
                                 );
@@ -137,7 +139,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                               final item = ScheduleFilter.values[index];
                               return SabtChip(
                                 label: item.labelFor(lang),
-                                count: vm.countForFilter(item),
+                                count: vm.isSelectedDayLoaded
+                                    ? vm.countForFilter(item)
+                                    : null,
                                 selected: filter == item,
                                 onTap: () => vm.selectFilter(item),
                               );

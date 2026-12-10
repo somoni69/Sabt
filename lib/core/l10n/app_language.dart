@@ -7,12 +7,14 @@ enum AppLanguage {
     nativeName: 'Русский',
     subtitle: 'Русский язык',
     shortBadge: 'RU',
+    flagAsset: 'assets/flags/ru.png',
   ),
   tg(
     code: 'tg',
     nativeName: 'Тоҷикӣ',
     subtitle: 'Забони тоҷикӣ',
     shortBadge: 'TJ',
+    flagAsset: 'assets/flags/tj.png',
   );
 
   const AppLanguage({
@@ -20,12 +22,14 @@ enum AppLanguage {
     required this.nativeName,
     required this.subtitle,
     required this.shortBadge,
+    required this.flagAsset,
   });
 
   final String code;
   final String nativeName;
   final String subtitle;
   final String shortBadge;
+  final String flagAsset;
 
   Locale get locale => Locale(code);
 

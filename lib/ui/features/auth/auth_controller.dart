@@ -79,8 +79,12 @@ class AuthController extends ChangeNotifier {
   /// Инициализация при старте приложения: читает токен и кэш профиля из Secure Storage.
   Future<void> initialize({bool refreshInBackground = true}) async {
     try {
-      final storedToken = await _storage.readToken();
-      final storedProfileJson = await _storage.readProfileJson();
+      // Оба ключа читаем параллельно: каждое обращение к Keystore/Keychain
+      // идёт через платформенный канал и заметно задерживает первый экран.
+      final (storedToken, storedProfileJson) = await (
+        _storage.readToken(),
+        _storage.readProfileJson(),
+      ).wait;
 
       UserProfile? cachedProfile;
       if (storedProfileJson != null && storedProfileJson.isNotEmpty) {

@@ -34,9 +34,25 @@ class MoreScreen extends StatelessWidget {
       color: c.groupedBg,
       child: SafeArea(
         bottom: false,
-        child: ListenableBuilder(
+        // Перестраиваемся только когда меняются данные, видимые на экране,
+        // а не на каждое изменение ViewModel (загрузка дня, счётчики и т. п.).
+        child: ListenableSelector<Object>(
           listenable: Listenable.merge([viewModel, authController]),
-          builder: (context, _) {
+          selector: () => (
+            authController.user,
+            viewModel.profile.bookingPath,
+            viewModel.profile.bookingUrl,
+            viewModel.onlineBookingEnabled,
+            viewModel.canEditSchedule,
+            viewModel.isLoadingServices,
+            viewModel.activeServicesCount,
+            viewModel.services.length,
+            viewModel.isLoadingSchedule,
+            viewModel.workSchedule.length,
+            viewModel.openDaysCount,
+            viewModel.analyticsPeriod,
+          ),
+          builder: (context, _, _) {
             final profile = viewModel.profile;
             final user = authController.user;
             final onlineEnabled = viewModel.onlineBookingEnabled;
@@ -99,17 +115,30 @@ class MoreScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  WeeklyRevenueChart(
-                    points: viewModel.weeklyRevenue,
-                    totalRevenue: viewModel.weekRevenueTotal,
-                    maxRevenue: viewModel.maxDailyRevenue,
-                    selectedIndex: viewModel.selectedChartIndex,
-                    onSelectIndex: viewModel.selectChartIndex,
-                    period: viewModel.analyticsPeriod,
-                    onTogglePeriod: viewModel.toggleAnalyticsPeriod,
-                    isLoading: viewModel.isLoadingAnalytics,
-                    errorMessage: viewModel.analyticsError,
-                    onRetry: viewModel.loadAnalytics,
+                  // График слушает только свои данные: выбор столбца или
+                  // загрузка аналитики не перестраивают весь экран.
+                  ListenableSelector<Object>(
+                    listenable: viewModel,
+                    selector: () => (
+                      viewModel.weeklyRevenue,
+                      viewModel.weekRevenueTotal,
+                      viewModel.selectedChartIndex,
+                      viewModel.analyticsPeriod,
+                      viewModel.isLoadingAnalytics,
+                      viewModel.analyticsError,
+                    ),
+                    builder: (context, _, _) => WeeklyRevenueChart(
+                      points: viewModel.weeklyRevenue,
+                      totalRevenue: viewModel.weekRevenueTotal,
+                      maxRevenue: viewModel.maxDailyRevenue,
+                      selectedIndex: viewModel.selectedChartIndex,
+                      onSelectIndex: viewModel.selectChartIndex,
+                      period: viewModel.analyticsPeriod,
+                      onTogglePeriod: viewModel.toggleAnalyticsPeriod,
+                      isLoading: viewModel.isLoadingAnalytics,
+                      errorMessage: viewModel.analyticsError,
+                      onRetry: viewModel.loadAnalytics,
+                    ),
                   ),
                   if (profile.bookingPath.isNotEmpty ||
                       viewModel.canEditSchedule) ...[
@@ -262,6 +291,8 @@ class _AccountCard extends StatelessWidget {
               : user!.phone);
     final subtitle = phone;
     final avatarUrl = user?.avatar?.trim();
+    final avatarCachePx =
+        (SabtSize.avatar * MediaQuery.devicePixelRatioOf(context)).round();
     final radius = BorderRadius.circular(SabtRadius.grouped);
 
     void handleTap() {
@@ -304,6 +335,10 @@ class _AccountCard extends StatelessWidget {
                             avatarUrl,
                             width: SabtSize.avatar,
                             height: SabtSize.avatar,
+                            // Декодируем фото под размер кружка (с запасом ×2 по
+                            // ширине, чтобы не терять пропорции и чёткость при
+                            // cover), а не в полном разрешении камеры.
+                            cacheWidth: avatarCachePx * 2,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => Text(
                               clientInitials(name),

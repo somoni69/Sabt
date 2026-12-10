@@ -10,6 +10,7 @@ import 'package:sabt/core/storage/token_storage.dart';
 import 'package:sabt/data/repositories/auth_repository.dart';
 import 'package:sabt/data/repositories/profile_repository.dart';
 import 'package:sabt/ui/features/auth/auth_controller.dart';
+import 'package:sabt/ui/features/profile/ui/widgets/privacy_policy_sheet.dart';
 import 'package:sabt/ui/kit/kit.dart';
 
 import 'support/fake_sabt_backend.dart';
@@ -128,7 +129,7 @@ void main() {
 
       await tester.tap(find.text('Политика конфиденциальности'));
       await tester.pumpAndSettle();
-      expect(find.text('https://sabt.tj/privacy'), findsOneWidget);
+      expect(find.text(sabtPrivacyPolicyUrl), findsOneWidget);
       await tester.tap(find.text('Понятно'));
       await tester.pumpAndSettle();
 

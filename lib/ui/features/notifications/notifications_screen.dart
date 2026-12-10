@@ -33,7 +33,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    _loadFirstPage();
+    // Если лента уже подгружена заранее — показываем её сразу,
+    // а свежую версию запрашиваем в фоне без скелетона.
+    final cached = widget.viewModel.cachedNotificationsFirstPage;
+    if (cached != null) {
+      _items = cached.items;
+      _currentPage = cached.currentPage;
+      _hasMore = cached.hasMore;
+      _isLoading = false;
+    }
+    _loadFirstPage(silent: cached != null);
   }
 
   @override
@@ -52,20 +61,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  Future<void> _loadFirstPage() async {
+  Future<void> _loadFirstPage({bool silent = false}) async {
     final token = ++_requestToken;
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+    if (!silent) {
+      if (mounted) {
+        setState(() {
+          _isLoading = true;
+          _error = null;
+        });
+      } else {
+        _isLoading = true;
+        _error = null;
+      }
+    }
+
+    // Счётчик непрочитанных обновляется отдельно и не задерживает показ ленты.
+    widget.viewModel.loadUnreadNotificationsCount().ignore();
 
     try {
-      final results = await Future.wait([
-        widget.viewModel.fetchNotifications(),
-        widget.viewModel.loadUnreadNotificationsCount(),
-      ]);
+      final page = await widget.viewModel.fetchNotifications();
       if (!mounted || token != _requestToken) return;
-      final page = results[0] as NotificationsPage;
       setState(() {
         _items = page.items;
         _currentPage = page.currentPage;
@@ -74,6 +89,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       });
     } on ApiError catch (err) {
       if (!mounted || token != _requestToken) return;
+      // При тихом обновлении оставляем уже показанную ленту без ошибки.
+      if (silent && _items.isNotEmpty) return;
       setState(() {
         _error = err.message;
         _isLoading = false;

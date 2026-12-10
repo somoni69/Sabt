@@ -6,6 +6,7 @@ export 'package:sabt/app/theme/theme_context.dart';
 export 'package:sabt/core/l10n/app_language.dart';
 export 'package:sabt/core/l10n/app_strings.dart';
 export 'package:sabt/core/l10n/locale_controller.dart';
+export 'package:sabt/ui/kit/listenable_selector.dart';
 export 'package:sabt/ui/kit/sabt_bottom_nav.dart';
 export 'package:sabt/ui/kit/sabt_button.dart';
 export 'package:sabt/ui/kit/sabt_chip.dart';

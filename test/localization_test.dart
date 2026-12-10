@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sabt/app/sabt_app.dart';
+import 'package:sabt/app/theme/app_theme.dart';
 import 'package:sabt/core/l10n/locale_storage.dart';
 import 'package:sabt/core/network/sabt_api_client.dart';
 import 'package:sabt/core/storage/token_storage.dart';
@@ -11,6 +12,7 @@ import 'package:sabt/data/repositories/profile_repository.dart';
 import 'package:sabt/data/repositories/studio_api_repository.dart';
 import 'package:sabt/domain/models/user_profile.dart';
 import 'package:sabt/ui/features/auth/auth_controller.dart';
+import 'package:sabt/ui/features/more/widgets/language_sheet.dart';
 import 'package:sabt/ui/features/studio/studio_view_model.dart';
 import 'package:sabt/ui/kit/kit.dart';
 
@@ -232,6 +234,84 @@ void main() {
       expect(find.text('Рамзро фаромӯш кардед?'), findsOneWidget);
       expect(find.text('Ворид шудан'), findsOneWidget);
       expect(find.text('Эҷоди кабинет бо рақам'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Language sheet displays official flag assets and flag-matched active colors for RU and TJ',
+    (WidgetTester tester) async {
+      for (final scenario in const [
+        (
+          lang: AppLanguage.ru,
+          expectedAccent: Color(0xFF0039A6),
+          expectedSelectedBg: Color(0xFFF0F5FF),
+        ),
+        (
+          lang: AppLanguage.tg,
+          expectedAccent: Color(0xFF197B30),
+          expectedSelectedBg: Color(0xFFEFF8F1),
+        ),
+      ]) {
+        final controller = LocaleController(
+          storage: InMemoryLocaleStorage(initialLanguage: scenario.lang),
+          initialLanguage: scenario.lang,
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          SabtLocaleScope(
+            controller: controller,
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              home: Scaffold(
+                body: Builder(
+                  builder: (ctx) => ElevatedButton(
+                    onPressed: () =>
+                        showLanguageSheet(ctx, controller: controller),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LanguageFlagBadge), findsNWidgets(2));
+        expect(find.text('RU'), findsOneWidget);
+        expect(find.text('TJ'), findsOneWidget);
+
+        final flagImages = tester
+            .widgetList<Image>(
+              find.descendant(
+                of: find.byType(LanguageFlagBadge),
+                matching: find.byType(Image),
+              ),
+            )
+            .map((img) {
+              // Флаг грузится с `cacheHeight`, поэтому провайдер обёрнут в ResizeImage.
+              final provider = img.image;
+              final asset = provider is ResizeImage
+                  ? provider.imageProvider
+                  : provider;
+              return (asset as AssetImage).assetName;
+            })
+            .toList();
+        expect(flagImages, ['assets/flags/ru.png', 'assets/flags/tj.png']);
+
+        final checkIcon = tester.widget<Icon>(find.byIcon(AppIcons.tickCircle));
+        expect(checkIcon.color, scenario.expectedAccent);
+
+        final activeMaterial = find.byWidgetPredicate(
+          (w) => w is Material && w.color == scenario.expectedSelectedBg,
+        );
+        expect(activeMaterial, findsOneWidget);
+
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+      }
     },
   );
 }

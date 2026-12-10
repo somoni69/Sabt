@@ -414,26 +414,38 @@ class _MonthBarScrollerState extends State<_MonthBarScroller> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
+    // Столбцов не больше 31, поэтому строим их все сразу, а не лениво:
+    // в ленивом списке каждый столбец, попадая на экран при прокрутке,
+    // создавался заново и снова запускал анимацию роста — отсюда рывки.
+    // RepaintBoundary превращает прокрутку в простой сдвиг готового слоя.
+    return SingleChildScrollView(
       controller: _controller,
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
-      itemCount: widget.points.length,
-      separatorBuilder: (_, _) => const SizedBox(width: _columnGap),
-      itemBuilder: (context, i) => SizedBox(
-        width: _columnWidth,
-        child: _ChartBarColumn(
-          point: widget.points[i],
-          period: widget.period,
-          selected: i == widget.selectedIndex,
-          fillHeight: _fillHeightFor(widget.points[i].revenue),
-          trackHeight: widget.trackHeight,
-          barWidth: 20,
-          reducedMotion: widget.reducedMotion,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            widget.onSelectIndex(i);
-          },
+      child: RepaintBoundary(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < widget.points.length; i++) ...[
+              if (i > 0) const SizedBox(width: _columnGap),
+              SizedBox(
+                width: _columnWidth,
+                child: _ChartBarColumn(
+                  point: widget.points[i],
+                  period: widget.period,
+                  selected: i == widget.selectedIndex,
+                  fillHeight: _fillHeightFor(widget.points[i].revenue),
+                  trackHeight: widget.trackHeight,
+                  barWidth: 20,
+                  reducedMotion: widget.reducedMotion,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    widget.onSelectIndex(i);
+                  },
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

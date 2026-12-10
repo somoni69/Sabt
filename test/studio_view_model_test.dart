@@ -259,6 +259,36 @@ void main() {
       },
     );
 
+    test(
+      'switching days never shows the previous day and reuses cached days',
+      () async {
+        final (vm, _) = await createBoundVm();
+        addTearDown(vm.dispose);
+        await pumpEventQueue();
+
+        // Непосещённый день: пока идёт запрос, записей прошлого дня не видно.
+        vm.selectDate(DateTime(2026, 12, 7));
+        expect(vm.isSelectedDayLoaded, isFalse);
+        expect(vm.isLoadingDay, isTrue);
+        expect(vm.selectedDayAppointments, isEmpty);
+        expect(vm.selectedDayFreeSlots, isEmpty);
+        await pumpEventQueue();
+        expect(vm.isSelectedDayLoaded, isTrue);
+        expect(vm.isLoadingDay, isFalse);
+
+        // Уже загруженный день показывается сразу, без индикатора загрузки.
+        vm.selectDate(DateTime(2026, 12, 3));
+        expect(vm.isSelectedDayLoaded, isTrue);
+        expect(vm.isLoadingDay, isFalse);
+        expect(vm.selectedDayAppointments.length, 3);
+
+        // Соседний день подгружен заранее.
+        vm.selectDate(DateTime(2026, 12, 4));
+        expect(vm.isSelectedDayLoaded, isTrue);
+        await pumpEventQueue();
+      },
+    );
+
     test('notifications expose only records and client events, excluding summaries and analytics', () async {
       final (vm, _) = await createBoundVm();
       addTearDown(vm.dispose);
@@ -274,8 +304,17 @@ void main() {
       );
       expect(page.items.every((n) => n.isRecordNotification), isTrue);
 
+      // Первая страница подгружена заранее для мгновенного открытия экрана.
+      expect(vm.cachedNotificationsFirstPage?.items.length, 2);
+
       await vm.markNotificationRead(page.items.first);
       expect(vm.unreadNotificationsCount, 1);
+      expect(
+        vm.cachedNotificationsFirstPage!.items
+            .firstWhere((n) => n.id == page.items.first.id)
+            .isRead,
+        isTrue,
+      );
 
       await vm.markAllNotificationsRead();
       expect(vm.unreadNotificationsCount, 0);

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
+import 'package:sabt/app/route_activity_observer.dart';
 import 'package:sabt/app/theme/app_theme.dart';
 import 'package:sabt/data/repositories/studio_api_repository.dart';
 import 'package:sabt/ui/features/auth/auth_controller.dart';
@@ -42,6 +43,7 @@ class _SabtAppState extends State<SabtApp> {
   late final bool _ownsAuthController;
   late final bool _ownsLocaleController;
   late AuthStatus _lastAuthStatus;
+  final _routeActivity = RouteActivityObserver();
   bool _animateLoginFromLaunch = false;
 
   @override
@@ -87,6 +89,7 @@ class _SabtAppState extends State<SabtApp> {
     if (_ownsViewModel) _viewModel.dispose();
     if (_ownsAuthController) _authController.dispose();
     if (_ownsLocaleController) _localeController.dispose();
+    _routeActivity.dispose();
     super.dispose();
   }
 
@@ -103,6 +106,7 @@ class _SabtAppState extends State<SabtApp> {
           themeMode: ThemeMode.light,
           locale: _localeController.locale,
           supportedLocales: const [Locale('ru'), Locale('tg')],
+          navigatorObservers: [_routeActivity],
           localizationsDelegates: const [
             TajikMaterialLocalizationsDelegate(),
             TajikCupertinoLocalizationsDelegate(),
@@ -132,6 +136,7 @@ class _SabtAppState extends State<SabtApp> {
                   key: const ValueKey('auth-shell'),
                   viewModel: _viewModel,
                   authController: _authController,
+                  routeActivity: _routeActivity,
                 ),
               };
 
@@ -243,10 +248,12 @@ class _AppShell extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.authController,
+    required this.routeActivity,
   });
 
   final StudioViewModel viewModel;
   final AuthController authController;
+  final RouteActivityObserver routeActivity;
 
   @override
   State<_AppShell> createState() => _AppShellState();
@@ -254,6 +261,59 @@ class _AppShell extends StatefulWidget {
 
 class _AppShellState extends State<_AppShell> {
   int _tabIndex = 0;
+
+  // Экраны вкладок создаём один раз: при переключении вкладки тот же экземпляр
+  // виджета не перестраивается целиком (раньше «Ещё» с графиком строился заново).
+  late final List<Widget> _tabs = [
+    ScheduleScreen(viewModel: widget.viewModel),
+    MoreScreen(
+      viewModel: widget.viewModel,
+      authController: widget.authController,
+    ),
+  ];
+
+  // Пока поверх оболочки открыта шторка/диалог/страница, оболочка рисуется
+  // готовым снимком: стеклянная навигация с двумя размытиями не пересчитывается
+  // GPU на каждом кадре анимации (было ~30 мс на кадр → рывки при открытии).
+  // Внешний вид идентичен; при изменении данных под модалкой снимок обновляется.
+  final _snapshot = SnapshotController();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.routeActivity.addListener(_syncSnapshot);
+    widget.viewModel.addListener(_refreshSnapshot);
+    widget.authController.addListener(_refreshSnapshot);
+    _syncSnapshot();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Смена языка/темы под открытой шторкой должна быть видна сразу.
+    _refreshSnapshot();
+  }
+
+  @override
+  void dispose() {
+    widget.routeActivity.removeListener(_syncSnapshot);
+    widget.viewModel.removeListener(_refreshSnapshot);
+    widget.authController.removeListener(_refreshSnapshot);
+    _snapshot.dispose();
+    super.dispose();
+  }
+
+  void _syncSnapshot() =>
+      _snapshot.allowSnapshotting = widget.routeActivity.value;
+
+  void _refreshSnapshot() {
+    if (_snapshot.allowSnapshotting) {
+      // Новый снимок делаем после того, как оболочка перестроится с новыми данными.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _snapshot.allowSnapshotting) _snapshot.clear();
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -267,48 +327,46 @@ class _AppShellState extends State<_AppShell> {
         systemNavigationBarColor: c.bg,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
-      child: Scaffold(
-        backgroundColor: statusBarBg,
-        extendBody: true,
-        body: IndexedStack(
-          index: _tabIndex,
-          children: [
-            ScheduleScreen(viewModel: widget.viewModel),
-            MoreScreen(
-              viewModel: widget.viewModel,
-              authController: widget.authController,
+      child: SnapshotWidget(
+        controller: _snapshot,
+        mode: SnapshotMode.permissive,
+        child: Scaffold(
+          backgroundColor: statusBarBg,
+          extendBody: true,
+          body: IndexedStack(index: _tabIndex, children: _tabs),
+          // Навигации нужен только счётчик бейджа: не перестраиваем её
+          // на каждое изменение ViewModel (загрузки, аналитика, услуги…).
+          bottomNavigationBar: ListenableSelector<int>(
+            listenable: widget.viewModel,
+            selector: () => widget.viewModel.activeTodayCount,
+            builder: (context, activeTodayCount, _) => SabtBottomNav(
+              currentIndex: _tabIndex,
+              onTap: (idx) => setState(() => _tabIndex = idx),
+              actionIcon: AppIcons.add,
+              actionLabel: l10n.navNewBooking,
+              onActionPressed: () async {
+                final created = await showBookingSheet(
+                  context,
+                  viewModel: widget.viewModel,
+                );
+                if (created == true && mounted && _tabIndex != 0) {
+                  setState(() => _tabIndex = 0);
+                }
+              },
+              items: [
+                SabtNavItem(
+                  icon: AppIcons.calendar,
+                  activeIcon: AppIcons.calendarBold,
+                  label: l10n.navRecords,
+                  badgeCount: activeTodayCount,
+                ),
+                SabtNavItem(
+                  icon: AppIcons.category,
+                  activeIcon: AppIcons.categoryBold,
+                  label: l10n.navMore,
+                ),
+              ],
             ),
-          ],
-        ),
-        bottomNavigationBar: ListenableBuilder(
-          listenable: widget.viewModel,
-          builder: (context, _) => SabtBottomNav(
-            currentIndex: _tabIndex,
-            onTap: (idx) => setState(() => _tabIndex = idx),
-            actionIcon: AppIcons.add,
-            actionLabel: l10n.navNewBooking,
-            onActionPressed: () async {
-              final created = await showBookingSheet(
-                context,
-                viewModel: widget.viewModel,
-              );
-              if (created == true && mounted && _tabIndex != 0) {
-                setState(() => _tabIndex = 0);
-              }
-            },
-            items: [
-              SabtNavItem(
-                icon: AppIcons.calendar,
-                activeIcon: AppIcons.calendarBold,
-                label: l10n.navRecords,
-                badgeCount: widget.viewModel.activeTodayCount,
-              ),
-              SabtNavItem(
-                icon: AppIcons.category,
-                activeIcon: AppIcons.categoryBold,
-                label: l10n.navMore,
-              ),
-            ],
           ),
         ),
       ),
