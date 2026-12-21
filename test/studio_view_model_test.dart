@@ -35,6 +35,37 @@ void main() {
       return (vm, backend);
     }
 
+    test('repeated bind and unchanged responses do not notify', () async {
+      final (vm, _) = await createBoundVm();
+      addTearDown(vm.dispose);
+      var notifications = 0;
+      vm.addListener(() => notifications++);
+
+      vm.bindUser(adminUser);
+      await vm.loadStripCounts();
+      await vm.loadUnreadNotificationsCount();
+
+      expect(notifications, 0);
+    });
+
+    test('scheduleViewState changes only with schedule data', () async {
+      final (vm, _) = await createBoundVm();
+      addTearDown(vm.dispose);
+      final initial = vm.scheduleViewState;
+
+      await vm.loadServices();
+      await vm.setAnalyticsPeriod(AnalyticsPeriod.month);
+      vm.selectChartIndex(0);
+      expect(vm.scheduleViewState, initial);
+
+      vm.selectFilter(ScheduleFilter.all);
+      final filtered = vm.scheduleViewState;
+      expect(filtered, isNot(initial));
+
+      await vm.updateAppointmentStatus('appt-3', AppointmentStatus.cancelled);
+      expect(vm.scheduleViewState, isNot(filtered));
+    });
+
     test('loads real DB state with zero mock fallbacks', () async {
       final (vm, backend) = await createBoundVm();
       addTearDown(vm.dispose);

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io' show HttpClient;
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sabt/core/config/api_config.dart';
 
@@ -25,21 +27,30 @@ bool isRevokedSession(DioException error, String? token) {
 
 /// Фабрика `Dio`-клиента Sabt API с Sanctum Bearer-авторизацией и обработкой 401.
 class SabtApiClient {
+  /// Сколько держать свободное соединение открытым. По умолчанию Dio закрывает
+  /// его через 3 с, и почти каждое нажатие заново платит за TCP + TLS.
+  static const connectionIdleTimeout = Duration(seconds: 30);
+
+  static Dio _createDio(String baseUrl) =>
+      Dio(
+          BaseOptions(
+            baseUrl: baseUrl,
+            connectTimeout: const Duration(seconds: 10),
+            receiveTimeout: const Duration(seconds: 15),
+            headers: const {'Accept': 'application/json'},
+          ),
+        )
+        ..httpClientAdapter = IOHttpClientAdapter(
+          createHttpClient: () =>
+              HttpClient()..idleTimeout = connectionIdleTimeout,
+        );
+
   SabtApiClient({
     required String? Function() readToken,
     Future<void> Function()? onSessionExpired,
     String? baseUrl,
     Dio? dio,
-  }) : dio =
-           dio ??
-           Dio(
-             BaseOptions(
-               baseUrl: baseUrl ?? ApiConfig.baseUrl,
-               connectTimeout: const Duration(seconds: 10),
-               receiveTimeout: const Duration(seconds: 15),
-               headers: const {'Accept': 'application/json'},
-             ),
-           ) {
+  }) : dio = dio ?? _createDio(baseUrl ?? ApiConfig.baseUrl) {
     var expiring = false;
 
     this.dio.interceptors.add(

@@ -47,9 +47,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       color: c.bg,
       child: SafeArea(
         bottom: false,
-        child: ListenableBuilder(
+        child: ListenableSelector<Object>(
           listenable: widget.viewModel,
-          builder: (context, _) {
+          selector: () => widget.viewModel.scheduleViewState,
+          builder: (context, _, _) {
             final vm = widget.viewModel;
             final lang = context.lang;
             final day = vm.selectedDay;

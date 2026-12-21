@@ -9,7 +9,6 @@ enum SabtButtonVariant { primary, secondary, tint, text, danger, dangerTint }
 
 enum SabtButtonSize {
   small(SabtSize.buttonSmall, SabtRadius.buttonSmall),
-  medium(44, SabtRadius.tile),
   regular(SabtSize.button, SabtRadius.button);
 
   const SabtButtonSize(this.height, this.radius);
@@ -46,7 +45,6 @@ class SabtButton extends StatelessWidget {
 
     final textStyle = switch (size) {
       SabtButtonSize.small => SabtText.footnoteStrong,
-      SabtButtonSize.medium => SabtText.calloutStrong,
       SabtButtonSize.regular => SabtText.bodyStrong,
     };
 

@@ -305,7 +305,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       );
     }
 
-    final groups = _groupByDay(_items, lang, l10n);
+    // Плоский список «заголовок дня / карточка»: строятся только видимые
+    // карточки, а не весь день целиком.
+    final rows = <(String?, NotificationItem?)>[
+      for (final (label, items) in _groupByDay(_items, lang, l10n)) ...[
+        (label, null),
+        for (final item in items) (null, item),
+      ],
+    ];
 
     return ListView.builder(
       controller: _scrollController,
@@ -316,9 +323,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         SabtSpace.screen,
         SabtSpace.xxl + MediaQuery.paddingOf(context).bottom,
       ),
-      itemCount: groups.length + (_isLoadingMore ? 1 : 0),
-      itemBuilder: (context, groupIndex) {
-        if (groupIndex == groups.length) {
+      itemCount: rows.length + (_isLoadingMore ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == rows.length) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: SabtSpace.l),
             child: Center(
@@ -333,33 +340,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           );
         }
 
-        final (dayLabel, groupItems) = groups[groupIndex];
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (groupIndex > 0) const SizedBox(height: SabtSpace.l),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  dayLabel.toUpperCase(),
-                  style: SabtText.captionStrong.copyWith(
-                    color: c.textTertiary,
-                    letterSpacing: 0.48,
-                  ),
+        final (dayLabel, item) = rows[index];
+        if (item == null) {
+          return Padding(
+            padding: EdgeInsets.only(
+              top: index > 0 ? SabtSpace.l : 0,
+              bottom: 8,
+            ),
+            child: Semantics(
+              header: true,
+              child: Text(
+                dayLabel!.toUpperCase(),
+                style: SabtText.captionStrong.copyWith(
+                  color: c.textTertiary,
+                  letterSpacing: 0.48,
                 ),
               ),
             ),
-            for (var i = 0; i < groupItems.length; i++) ...[
-              if (i > 0) const SizedBox(height: 10),
-              _NotificationCard(
-                item: groupItems[i],
-                onTap: () => _onTapItem(groupItems[i]),
-              ),
-            ],
-          ],
+          );
+        }
+
+        final followsCard = rows[index - 1].$2 != null;
+        return Padding(
+          padding: EdgeInsets.only(top: followsCard ? 10 : 0),
+          child: _NotificationCard(item: item, onTap: () => _onTapItem(item)),
         );
       },
     );

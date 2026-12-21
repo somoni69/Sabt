@@ -245,7 +245,6 @@ class _AppointmentDetailContentState extends State<_AppointmentDetailContent> {
           SabtButton(
             label: l10n.deleteAppointmentButton,
             variant: SabtButtonVariant.dangerTint,
-            size: SabtButtonSize.medium,
             expand: true,
             loading: _busy,
             onPressed: _delete,

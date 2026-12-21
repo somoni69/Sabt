@@ -25,6 +25,7 @@ class StudioViewModel extends ChangeNotifier {
   final DateTime _todayDate;
 
   bool _disposed = false;
+  UserProfile? _boundUser;
   String? _currentUserId;
   bool _canManageCompany = false;
   StudioProfile _profile = StudioProfile.empty;
@@ -59,6 +60,7 @@ class StudioViewModel extends ChangeNotifier {
 
   // --- Счётчики записей по датам (точки и бейдж) ---
   final Map<String, int> _dayCounts = <String, int>{};
+  int _dayCountsRevision = 0;
 
   // --- Аналитика (7 дней / месяц) ---
   AnalyticsPeriod _analyticsPeriod = AnalyticsPeriod.week;
@@ -92,6 +94,25 @@ class StudioViewModel extends ChangeNotifier {
   int _notificationsGeneration = 0;
 
   // Getters
+  /// Всё, от чего зависит экран «Записи»: пока значение не изменилось,
+  /// перестраивать его незачем (аналитика, услуги и т. п. его не касаются).
+  /// Новое поле, видимое на этом экране, нужно добавить и сюда.
+  Object get scheduleViewState => (
+    _selectedDate,
+    _stripStartDate,
+    _statusFilter,
+    _masters,
+    _mastersDayKey,
+    _selectedMasterId,
+    _currentUserId,
+    _isLoadingDay,
+    _dayError,
+    _dayCountsRevision,
+    _workSchedule,
+    _profile.name,
+    unreadNotificationsCount,
+  );
+
   StudioProfile get profile => _profile;
   bool get canManageCompany => _canManageCompany;
   DateTime get todayDate => _todayDate;
@@ -379,6 +400,10 @@ class StudioViewModel extends ChangeNotifier {
       _clearAll();
       return;
     }
+    // Контроллер авторизации уведомляет и без смены профиля (начало и конец
+    // фонового обновления) — тогда делать нечего.
+    if (identical(user, _boundUser)) return;
+    _boundUser = user;
 
     final userChanged = _currentUserId != user.id;
     _currentUserId = user.id;
@@ -419,6 +444,7 @@ class StudioViewModel extends ChangeNotifier {
   }
 
   void _clearAll() {
+    _boundUser = null;
     _currentUserId = null;
     _canManageCompany = false;
     _profile = StudioProfile.empty;
@@ -429,6 +455,7 @@ class StudioViewModel extends ChangeNotifier {
     _isLoadingDay = false;
     _dayError = null;
     _dayCounts.clear();
+    _dayCountsRevision++;
     _invalidateDayCache();
     _analyticsPeriod = AnalyticsPeriod.week;
     _analyticsCache.clear();
@@ -581,13 +608,20 @@ class StudioViewModel extends ChangeNotifier {
       final current = _selectedMasterId;
       if (current != null && employeeId != current) return;
       // Обнуляем диапазон, чтобы удалённые записи не оставляли старые точки.
+      var changed = false;
       var cursor = RuDates.dateOnly(from);
       final end = RuDates.dateOnly(to);
       while (!cursor.isAfter(end)) {
         final key = RuDates.key(cursor);
-        _dayCounts[key] = counts[key] ?? 0;
+        final count = counts[key] ?? 0;
+        if (_dayCounts[key] != count) {
+          _dayCounts[key] = count;
+          changed = true;
+        }
         cursor = cursor.add(const Duration(days: 1));
       }
+      if (!changed) return;
+      _dayCountsRevision++;
       _safeNotify();
     } catch (_) {
       // Точки календаря не блокируют основной UI при временной ошибке сети.
@@ -1048,7 +1082,7 @@ class StudioViewModel extends ChangeNotifier {
     if (_currentUserId == null) return;
     try {
       final counts = await _repository.fetchUnreadNotificationCounts();
-      if (_disposed) return;
+      if (_disposed || mapEquals(_unreadNotificationCounts, counts)) return;
       _unreadNotificationCounts = counts;
       _safeNotify();
     } catch (_) {

@@ -114,11 +114,13 @@ class _SabtAppState extends State<SabtApp> {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: ListenableBuilder(
+          // Корню нужен только статус входа: обновление профиля не должно
+          // перестраивать всю оболочку.
+          home: ListenableSelector<AuthStatus>(
             listenable: _authController,
-            builder: (context, _) {
+            selector: () => _authController.status,
+            builder: (context, status, _) {
               final reducedMotion = MediaQuery.disableAnimationsOf(context);
-              final status = _authController.status;
               final duration = reducedMotion
                   ? Duration.zero
                   : const Duration(milliseconds: 260);
