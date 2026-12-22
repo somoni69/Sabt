@@ -434,9 +434,13 @@ class SabtAuthPasswordField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: SabtSpace.s,
+          runSpacing: SabtSpace.xs,
           children: [
-            Expanded(
+            ExcludeSemantics(
               child: Text(
                 resolvedLabel,
                 style: SabtText.footnoteMedium.copyWith(color: c.textSecondary),
@@ -446,40 +450,43 @@ class SabtAuthPasswordField extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        TextField(
-          controller: controller,
-          obscureText: obscureText,
-          textInputAction: textInputAction,
-          autofillHints: autofillHints,
-          onChanged: onChanged,
-          onSubmitted: onSubmitted,
-          style: SabtText.input.copyWith(color: c.textPrimary),
-          decoration: InputDecoration(
-            hintText: resolvedHint,
-            errorText: errorText,
-            suffixIcon: IconButton(
-              tooltip: obscureText ? l10n.showPassword : l10n.hidePassword,
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                onToggleVisibility();
-              },
-              icon: AnimatedSwitcher(
-                duration: reducedMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 150),
-                switchInCurve: _easeOut,
-                transitionBuilder: (iconChild, anim) => FadeTransition(
-                  opacity: anim,
-                  child: ScaleTransition(
-                    scale: Tween<double>(begin: 0.85, end: 1.0).animate(anim),
-                    child: iconChild,
+        Semantics(
+          label: resolvedLabel,
+          child: TextField(
+            controller: controller,
+            obscureText: obscureText,
+            textInputAction: textInputAction,
+            autofillHints: autofillHints,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            style: SabtText.input.copyWith(color: c.textPrimary),
+            decoration: InputDecoration(
+              hintText: resolvedHint,
+              errorText: errorText,
+              suffixIcon: IconButton(
+                tooltip: obscureText ? l10n.showPassword : l10n.hidePassword,
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  onToggleVisibility();
+                },
+                icon: AnimatedSwitcher(
+                  duration: reducedMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 150),
+                  switchInCurve: _easeOut,
+                  transitionBuilder: (iconChild, anim) => FadeTransition(
+                    opacity: anim,
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.85, end: 1.0).animate(anim),
+                      child: iconChild,
+                    ),
                   ),
-                ),
-                child: Icon(
-                  obscureText ? AppIcons.eye : AppIcons.eyeSlash,
-                  key: ValueKey(obscureText),
-                  size: 20,
-                  color: c.textTertiary,
+                  child: Icon(
+                    obscureText ? AppIcons.eye : AppIcons.eyeSlash,
+                    key: ValueKey(obscureText),
+                    size: 20,
+                    color: c.textTertiary,
+                  ),
                 ),
               ),
             ),

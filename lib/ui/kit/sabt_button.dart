@@ -70,10 +70,10 @@ class SabtButton extends StatelessWidget {
         minimumSize: WidgetStatePropertyAll(
           Size(SabtSize.minTouch, size.height),
         ),
-        maximumSize: WidgetStatePropertyAll(Size(double.infinity, size.height)),
         padding: WidgetStatePropertyAll(
           EdgeInsets.symmetric(
             horizontal: size == SabtButtonSize.small ? 12 : 18,
+            vertical: size == SabtButtonSize.small ? 6 : 10,
           ),
         ),
         shape: WidgetStatePropertyAll(
@@ -81,6 +81,13 @@ class SabtButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(size.radius),
           ),
         ),
+        side: WidgetStateProperty.resolveWith((states) {
+          if (!states.contains(WidgetState.focused)) return BorderSide.none;
+          final ring = variant == SabtButtonVariant.primary
+              ? c.inverseBg
+              : c.primary;
+          return BorderSide(color: ring, width: 2);
+        }),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) return disabledBg;
           if (states.contains(WidgetState.pressed)) return pressed;
@@ -109,7 +116,8 @@ class SabtButton extends StatelessWidget {
                 Flexible(
                   child: Text(
                     label,
-                    maxLines: 1,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

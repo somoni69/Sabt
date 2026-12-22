@@ -7,9 +7,12 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:sabt/app/route_activity_observer.dart';
 import 'package:sabt/app/theme/app_theme.dart';
+import 'package:sabt/core/storage/welcome_storage.dart';
 import 'package:sabt/data/repositories/studio_api_repository.dart';
 import 'package:sabt/ui/features/auth/auth_controller.dart';
 import 'package:sabt/ui/features/auth/ui/login_screen.dart';
+import 'package:sabt/ui/features/auth/ui/register_screen.dart';
+import 'package:sabt/ui/features/auth/ui/welcome_screen.dart';
 import 'package:sabt/ui/features/more/more_screen.dart';
 import 'package:sabt/ui/features/schedule/schedule_screen.dart';
 import 'package:sabt/ui/features/schedule/widgets/booking_sheet.dart';
@@ -45,6 +48,7 @@ class _SabtAppState extends State<SabtApp> {
   late AuthStatus _lastAuthStatus;
   final _routeActivity = RouteActivityObserver();
   bool _animateLoginFromLaunch = false;
+  bool? _showWelcome;
 
   @override
   void initState() {
@@ -55,6 +59,7 @@ class _SabtAppState extends State<SabtApp> {
     _authController = widget.authController ?? AuthController();
     _localeController = widget.localeController ?? LocaleController();
     _lastAuthStatus = _authController.status;
+    if (_lastAuthStatus == AuthStatus.authenticated) _showWelcome = false;
     _viewModel =
         widget.viewModel ??
         StudioViewModel(
@@ -64,6 +69,7 @@ class _SabtAppState extends State<SabtApp> {
     _authController.addListener(_onAuthChanged);
     _viewModel.bindUser(_authController.user);
 
+    unawaited(_loadWelcome());
     if (_ownsLocaleController) {
       unawaited(_localeController.load());
     }
@@ -72,9 +78,42 @@ class _SabtAppState extends State<SabtApp> {
     }
   }
 
+  Future<void> _loadWelcome() async {
+    final firstVisit = await WelcomeStorage.shouldShow();
+    if (!mounted) return;
+    // Сессия могла восстановиться раньше, чем прочитали флаг.
+    if (_showWelcome == false) {
+      if (firstVisit) unawaited(WelcomeStorage.markSeen());
+      return;
+    }
+    setState(() => _showWelcome = firstVisit);
+  }
+
+  void _skipWelcome() {
+    if (_showWelcome == true) unawaited(WelcomeStorage.markSeen());
+    _showWelcome = false;
+  }
+
+  void _continueFromWelcome(BuildContext context, {required bool register}) {
+    if (_showWelcome != true) return;
+    setState(() {
+      _skipWelcome();
+      _animateLoginFromLaunch = false;
+    });
+    if (register) {
+      // Как и при регистрации с экрана входа, «Назад» возвращает к логину.
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => RegisterScreen(authController: _authController),
+        ),
+      );
+    }
+  }
+
   void _onAuthChanged() {
     final next = _authController.status;
     if (next != _lastAuthStatus) {
+      if (next == AuthStatus.authenticated) _skipWelcome();
       _animateLoginFromLaunch =
           _lastAuthStatus == AuthStatus.initializing &&
           next == AuthStatus.unauthenticated;
@@ -125,16 +164,37 @@ class _SabtAppState extends State<SabtApp> {
                   ? Duration.zero
                   : const Duration(milliseconds: 260);
 
-              final Widget child = switch (status) {
-                AuthStatus.initializing => const _BootstrapScreen(
-                  key: ValueKey('auth-bootstrap'),
+              final Widget child = switch ((status, _showWelcome)) {
+                (AuthStatus.initializing, _) ||
+                (
+                  AuthStatus.unauthenticated,
+                  null,
+                ) => const _BootstrapScreen(key: ValueKey('auth-bootstrap')),
+                (AuthStatus.unauthenticated, true) => Semantics(
+                  key: const ValueKey('auth-welcome'),
+                  scopesRoute: true,
+                  namesRoute: true,
+                  explicitChildNodes: true,
+                  label: 'Sabt',
+                  child: WelcomeScreen(
+                    onLogin: () =>
+                        _continueFromWelcome(context, register: false),
+                    onRegister: () =>
+                        _continueFromWelcome(context, register: true),
+                  ),
                 ),
-                AuthStatus.unauthenticated => LoginScreen(
+                (AuthStatus.unauthenticated, false) => Semantics(
                   key: const ValueKey('auth-login'),
-                  authController: _authController,
-                  animateFromLaunch: _animateLoginFromLaunch,
+                  scopesRoute: true,
+                  namesRoute: true,
+                  explicitChildNodes: true,
+                  label: context.l10n.loginTitle,
+                  child: LoginScreen(
+                    authController: _authController,
+                    animateFromLaunch: _animateLoginFromLaunch,
+                  ),
                 ),
-                AuthStatus.authenticated => _AppShell(
+                (AuthStatus.authenticated, _) => _AppShell(
                   key: const ValueKey('auth-shell'),
                   viewModel: _viewModel,
                   authController: _authController,
@@ -151,7 +211,16 @@ class _SabtAppState extends State<SabtApp> {
                   if (duration == Duration.zero) return widget;
                   final isIncoming = widget.key == child.key;
                   if (!isIncoming) {
-                    return FadeTransition(opacity: animation, child: widget);
+                    return IgnorePointer(
+                      child: ExcludeFocus(
+                        child: ExcludeSemantics(
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: widget,
+                          ),
+                        ),
+                      ),
+                    );
                   }
                   return FadeTransition(
                     opacity: animation,
@@ -222,17 +291,21 @@ class _BootstrapScreenState extends State<_BootstrapScreen> {
               const SabtLogo(height: 44),
               Transform.translate(
                 offset: const Offset(0, 52),
-                child: AnimatedOpacity(
-                  opacity: _showSpinner ? 1 : 0,
-                  duration: reducedMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-                  curve: const Cubic(0.23, 1, 0.32, 1),
-                  child: SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: c.primary,
+                child: ExcludeSemantics(
+                  excluding: !_showSpinner,
+                  child: AnimatedOpacity(
+                    opacity: _showSpinner ? 1 : 0,
+                    duration: reducedMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    curve: const Cubic(0.23, 1, 0.32, 1),
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: c.primary,
+                        semanticsLabel: context.l10n.loading,
+                      ),
                     ),
                   ),
                 ),

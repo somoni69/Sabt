@@ -14,6 +14,7 @@ import 'package:sabt/ui/features/profile/ui/widgets/privacy_policy_sheet.dart';
 import 'package:sabt/ui/kit/kit.dart';
 
 import 'support/fake_sabt_backend.dart';
+import 'support/returning_guest.dart';
 
 class _RegisterStubAdapter implements HttpClientAdapter {
   _RegisterStubAdapter(this.handler);
@@ -47,6 +48,7 @@ void main() {
   testWidgets(
     'Unauthenticated user logs in via Sabt API, loads live studio data, edits profile, and logs out',
     (WidgetTester tester) async {
+      await mockReturningGuest();
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);

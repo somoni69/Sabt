@@ -10,8 +10,11 @@ import 'package:sabt/ui/features/auth/auth_controller.dart';
 import 'package:sabt/ui/kit/kit.dart';
 
 import 'support/fake_sabt_backend.dart';
+import 'support/returning_guest.dart';
 
 void main() {
+  setUp(mockReturningGuest);
+
   AuthController createUnauthenticatedController() {
     final backend = FakeSabtBackend();
     final dio = backend.createDio();

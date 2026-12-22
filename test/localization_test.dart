@@ -17,6 +17,7 @@ import 'package:sabt/ui/features/studio/studio_view_model.dart';
 import 'package:sabt/ui/kit/kit.dart';
 
 import 'support/fake_sabt_backend.dart';
+import 'support/returning_guest.dart';
 
 void main() {
   test(
@@ -201,6 +202,7 @@ void main() {
   testWidgets(
     'Login screen renders cleanly in Tajik without missing Material/Cupertino locale errors',
     (WidgetTester tester) async {
+      await mockReturningGuest();
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
