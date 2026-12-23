@@ -7,13 +7,16 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:sabt/app/route_activity_observer.dart';
 import 'package:sabt/app/theme/app_theme.dart';
+import 'package:sabt/core/notifications/push_notification_service.dart';
 import 'package:sabt/core/storage/welcome_storage.dart';
 import 'package:sabt/data/repositories/studio_api_repository.dart';
+import 'package:sabt/domain/models/appointment.dart';
 import 'package:sabt/ui/features/auth/auth_controller.dart';
 import 'package:sabt/ui/features/auth/ui/login_screen.dart';
 import 'package:sabt/ui/features/auth/ui/register_screen.dart';
 import 'package:sabt/ui/features/auth/ui/welcome_screen.dart';
 import 'package:sabt/ui/features/more/more_screen.dart';
+import 'package:sabt/ui/features/notifications/notifications_screen.dart';
 import 'package:sabt/ui/features/schedule/schedule_screen.dart';
 import 'package:sabt/ui/features/schedule/widgets/booking_sheet.dart';
 import 'package:sabt/ui/features/studio/studio_view_model.dart';
@@ -26,11 +29,13 @@ class SabtApp extends StatefulWidget {
     this.viewModel,
     this.authController,
     this.localeController,
+    this.pushService,
   });
 
   final StudioViewModel? viewModel;
   final AuthController? authController;
   final LocaleController? localeController;
+  final PushNotificationService? pushService;
 
   @override
   State<SabtApp> createState() => _SabtAppState();
@@ -42,11 +47,15 @@ class _SabtAppState extends State<SabtApp> {
   late final StudioViewModel _viewModel;
   late final AuthController _authController;
   late final LocaleController _localeController;
+  PushNotificationService? _pushService;
   late final bool _ownsViewModel;
   late final bool _ownsAuthController;
   late final bool _ownsLocaleController;
+  late final bool _ownsPushService;
   late AuthStatus _lastAuthStatus;
   final _routeActivity = RouteActivityObserver();
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  final _pendingPush = ValueNotifier<PushNotificationPayload?>(null);
   bool _animateLoginFromLaunch = false;
   bool? _showWelcome;
 
@@ -56,7 +65,9 @@ class _SabtAppState extends State<SabtApp> {
     _ownsViewModel = widget.viewModel == null;
     _ownsAuthController = widget.authController == null;
     _ownsLocaleController = widget.localeController == null;
-    _authController = widget.authController ?? AuthController();
+    _authController =
+        widget.authController ??
+        AuthController(readDeviceToken: () => _pushService?.currentToken);
     _localeController = widget.localeController ?? LocaleController();
     _lastAuthStatus = _authController.status;
     if (_lastAuthStatus == AuthStatus.authenticated) _showWelcome = false;
@@ -66,6 +77,15 @@ class _SabtAppState extends State<SabtApp> {
           repository: StudioApiRepository(dio: _authController.dio),
         );
 
+    _ownsPushService = widget.pushService == null && _ownsAuthController;
+    _pushService =
+        widget.pushService ??
+        (_ownsPushService
+            ? PushNotificationService(dio: _authController.dio)
+            : null);
+    _pushService?.onForegroundMessage = _handleForegroundPush;
+    _pushService?.onNotificationOpened = _handleOpenedPush;
+
     _authController.addListener(_onAuthChanged);
     _viewModel.bindUser(_authController.user);
 
@@ -73,9 +93,30 @@ class _SabtAppState extends State<SabtApp> {
     if (_ownsLocaleController) {
       unawaited(_localeController.load());
     }
+    unawaited(_pushService?.initialize());
     if (_authController.status == AuthStatus.initializing) {
       unawaited(_authController.initialize());
+    } else if (_authController.status == AuthStatus.authenticated) {
+      _syncPushForCurrentUser();
     }
+  }
+
+  void _syncPushForCurrentUser() {
+    final userId = _authController.user?.id;
+    if (userId != null && userId.isNotEmpty) {
+      unawaited(_pushService?.syncForUser(userId));
+    }
+  }
+
+  void _handleForegroundPush(PushNotificationPayload payload) {
+    if (!mounted || _authController.status != AuthStatus.authenticated) return;
+    unawaited(_viewModel.loadUnreadNotificationsCount());
+    unawaited(_viewModel.prefetchNotifications());
+  }
+
+  void _handleOpenedPush(PushNotificationPayload payload) {
+    if (!mounted) return;
+    _pendingPush.value = payload;
   }
 
   Future<void> _loadWelcome() async {
@@ -113,11 +154,19 @@ class _SabtAppState extends State<SabtApp> {
   void _onAuthChanged() {
     final next = _authController.status;
     if (next != _lastAuthStatus) {
-      if (next == AuthStatus.authenticated) _skipWelcome();
+      if (next == AuthStatus.authenticated) {
+        _skipWelcome();
+        _syncPushForCurrentUser();
+      } else if (next == AuthStatus.unauthenticated) {
+        _pendingPush.value = null;
+        unawaited(_pushService?.clearSession());
+      }
       _animateLoginFromLaunch =
           _lastAuthStatus == AuthStatus.initializing &&
           next == AuthStatus.unauthenticated;
       _lastAuthStatus = next;
+    } else if (next == AuthStatus.authenticated) {
+      _syncPushForCurrentUser();
     }
     _viewModel.bindUser(_authController.user);
   }
@@ -125,6 +174,13 @@ class _SabtAppState extends State<SabtApp> {
   @override
   void dispose() {
     _authController.removeListener(_onAuthChanged);
+    if (_ownsPushService) {
+      unawaited(_pushService?.dispose());
+    } else {
+      _pushService?.onForegroundMessage = null;
+      _pushService?.onNotificationOpened = null;
+    }
+    _pendingPush.dispose();
     if (_ownsViewModel) _viewModel.dispose();
     if (_ownsAuthController) _authController.dispose();
     if (_ownsLocaleController) _localeController.dispose();
@@ -140,6 +196,7 @@ class _SabtAppState extends State<SabtApp> {
         listenable: _localeController,
         builder: (context, _) => MaterialApp(
           title: 'Sabt',
+          navigatorKey: _navigatorKey,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
           themeMode: ThemeMode.light,
@@ -199,6 +256,8 @@ class _SabtAppState extends State<SabtApp> {
                   viewModel: _viewModel,
                   authController: _authController,
                   routeActivity: _routeActivity,
+                  pendingPush: _pendingPush,
+                  navigatorKey: _navigatorKey,
                 ),
               };
 
@@ -324,11 +383,15 @@ class _AppShell extends StatefulWidget {
     required this.viewModel,
     required this.authController,
     required this.routeActivity,
+    required this.pendingPush,
+    required this.navigatorKey,
   });
 
   final StudioViewModel viewModel;
   final AuthController authController;
   final RouteActivityObserver routeActivity;
+  final ValueNotifier<PushNotificationPayload?> pendingPush;
+  final GlobalKey<NavigatorState> navigatorKey;
 
   @override
   State<_AppShell> createState() => _AppShellState();
@@ -359,7 +422,40 @@ class _AppShellState extends State<_AppShell> {
     widget.routeActivity.addListener(_syncSnapshot);
     widget.viewModel.addListener(_refreshSnapshot);
     widget.authController.addListener(_refreshSnapshot);
+    widget.pendingPush.addListener(_consumePendingPush);
     _syncSnapshot();
+    if (widget.pendingPush.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _consumePendingPush(),
+      );
+    }
+  }
+
+  void _consumePendingPush() {
+    if (!mounted) return;
+    final payload = widget.pendingPush.value;
+    if (payload == null) return;
+    widget.pendingPush.value = null;
+
+    final nav = widget.navigatorKey.currentState;
+    nav?.popUntil((route) => route.isFirst);
+    if (_tabIndex != 0) {
+      setState(() => _tabIndex = 0);
+    }
+
+    final targetDate = payload.parsedAppointmentDate;
+    if (targetDate != null) {
+      widget.viewModel.selectFilter(ScheduleFilter.all);
+      widget.viewModel.selectDate(targetDate);
+      unawaited(widget.viewModel.loadUnreadNotificationsCount());
+      return;
+    }
+
+    nav?.push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsScreen(viewModel: widget.viewModel),
+      ),
+    );
   }
 
   @override
@@ -374,6 +470,7 @@ class _AppShellState extends State<_AppShell> {
     widget.routeActivity.removeListener(_syncSnapshot);
     widget.viewModel.removeListener(_refreshSnapshot);
     widget.authController.removeListener(_refreshSnapshot);
+    widget.pendingPush.removeListener(_consumePendingPush);
     _snapshot.dispose();
     super.dispose();
   }

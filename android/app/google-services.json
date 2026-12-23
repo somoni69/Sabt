@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "821586090355",
+    "project_id": "sabt-2054c",
+    "storage_bucket": "sabt-2054c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821586090355:android:c02e6c32d5ffb486304d06",
+        "android_client_info": {
+          "package_name": "tj.sabt.admin.sabt_admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBoSco837kl3Ug2TkmYxR9r9z0fP8aVrp4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821586090355:android:4ca8436bbd0be0ff304d06",
+        "android_client_info": {
+          "package_name": "tj.sabt.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBoSco837kl3Ug2TkmYxR9r9z0fP8aVrp4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

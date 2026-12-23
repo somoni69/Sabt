@@ -31,6 +31,7 @@ class AuthController extends ChangeNotifier {
     AuthRepository? authRepository,
     ProfileRepository? profileRepository,
     SabtApiClient? apiClient,
+    this.readDeviceToken,
   }) : _storage = tokenStorage ?? SecureTokenStorage() {
     _apiClient =
         apiClient ??
@@ -43,6 +44,7 @@ class AuthController extends ChangeNotifier {
   }
 
   final TokenStorage _storage;
+  final String? Function()? readDeviceToken;
   late final SabtApiClient _apiClient;
   late final AuthRepository _authRepo;
   late final ProfileRepository _profileRepo;
@@ -257,7 +259,7 @@ class AuthController extends ChangeNotifier {
       _profileRepo.terminateOtherSessions();
 
   Future<void> logout() async {
-    await _authRepo.logout();
+    await _authRepo.logout(deviceToken: readDeviceToken?.call());
     await _clearLocalSession();
   }
 

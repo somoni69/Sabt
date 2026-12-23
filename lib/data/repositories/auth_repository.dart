@@ -127,10 +127,15 @@ class AuthRepository {
     }
   }
 
-  /// Выход на сервере (отзыв текущего Sanctum-токена).
-  Future<void> logout() async {
+  /// Выход на сервере (отзыв текущего Sanctum-токена и привязанного FCM-токена).
+  Future<void> logout({String? deviceToken}) async {
     try {
-      await _dio.get<dynamic>('/dashboard/profile/logout');
+      await _dio.get<dynamic>(
+        '/dashboard/profile/logout',
+        queryParameters: (deviceToken != null && deviceToken.isNotEmpty)
+            ? {'deviceToken': deviceToken}
+            : null,
+      );
     } catch (_) {
       // Локальная очистка токена должна выполняться даже при отсутствии сети.
     }
