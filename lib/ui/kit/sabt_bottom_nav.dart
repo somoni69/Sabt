@@ -740,7 +740,10 @@ class _SabtBottomNavState extends State<SabtBottomNav>
                     child: Opacity(
                       opacity: labelOpacity,
                       child: Padding(
-                        padding: const EdgeInsets.only(left: 7),
+                        // Счётчик выступает за иконку: отодвигаем подпись.
+                        padding: EdgeInsets.only(
+                          left: item.badgeCount > 0 ? 13 : 7,
+                        ),
                         child: Text(
                           item.label,
                           maxLines: 1,
